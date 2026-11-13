@@ -75,7 +75,7 @@ const PURCHASE_FIELDS: CampoConfig[] = [
     key: 'ubicacion',
     label: 'Ubicación',
     type: 'select',
-    options: ['Almacén 1', 'Almacén 2', 'Almacén 3', 'Taller', 'Alquilado'],
+    options: [...Array.from({ length: 10 }, (_, i) => `Almacén ${i + 1}`), 'Taller', 'Alquilado'],
   },
   {
     key: 'estado',

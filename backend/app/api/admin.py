@@ -241,6 +241,9 @@ def list_users(_: AdminUser = Depends(require_super_admin), db: Session = Depend
 
 @router.post("/usuarios", response_model=AdminUserOut, status_code=201)
 def create_user(payload: AdminUserCreate, actor: AdminUser = Depends(require_super_admin), db: Session = Depends(get_db)) -> AdminUserOut:
+    from backend.app.core.tenancy import tenant
+    if payload.superAdmin and tenant.get() != "legacy":
+        raise HTTPException(403, "Solo el propietario puede crear propietarios")
     modules = sorted(ADMIN_MODULES) if payload.superAdmin else payload.modulos
     item = AdminUser(
         full_name=payload.nombre,
@@ -269,6 +272,10 @@ def update_user(user_id: str, payload: AdminUserUpdate, actor: AdminUser = Depen
     if item is None:
         raise HTTPException(404, "Usuario no encontrado")
     changes = payload.model_dump(exclude_unset=True)
+    if item.role == "Administrador" and (changes.get("activo") is False or ("rol" in changes and changes["rol"] != "Administrador")):
+        remaining = db.scalar(select(func.count()).select_from(AdminUser).where(AdminUser.role == "Administrador", AdminUser.is_active.is_(True), AdminUser.id != item.id)) or 0
+        if not remaining:
+            raise HTTPException(409, "Debe quedar un administrador activo")
     if changes.get("activo") is False:
         if item.id == actor.id:
             raise HTTPException(400, "No puedes desactivar tu propia cuenta")
@@ -314,6 +321,10 @@ def delete_user(user_id: str, actor: AdminUser = Depends(require_super_admin), d
         raise HTTPException(404, "Usuario no encontrado")
     if item.id == actor.id:
         raise HTTPException(400, "No puedes eliminar tu propia cuenta")
+    if item.role == "Administrador":
+        remaining = db.scalar(select(func.count()).select_from(AdminUser).where(AdminUser.role == "Administrador", AdminUser.is_active.is_(True), AdminUser.id != item.id)) or 0
+        if not remaining:
+            raise HTTPException(409, "Debe quedar un administrador activo")
     if item.is_super_admin:
         total_superadmins = db.scalar(
             select(func.count()).select_from(AdminUser).where(AdminUser.is_super_admin.is_(True))
@@ -573,7 +584,8 @@ async def upload_inventory_photo(
         raise HTTPException(415, "Formato de foto no permitido")
     settings = get_settings()
     limit = settings.max_upload_mb * 1024 * 1024
-    directory = Path(settings.upload_directory) / "inventory"
+    from backend.app.core.tenancy import tenant
+    directory = Path(settings.upload_directory) / (tenant.get() if tenant.get() != "legacy" else "") / "inventory"
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{uuid4().hex}{extension}"
     total = 0
@@ -597,7 +609,8 @@ def remove_inventory_photo(url: str) -> None:
     if marker not in url:
         return
     filename = Path(url).name
-    (Path(get_settings().upload_directory) / "inventory" / filename).unlink(missing_ok=True)
+    from backend.app.core.tenancy import tenant
+    (Path(get_settings().upload_directory) / (tenant.get() if tenant.get() != "legacy" else "") / "inventory" / filename).unlink(missing_ok=True)
 
 
 def apply_inventory(item: InventoryAsset, payload: InventoryIn) -> None:

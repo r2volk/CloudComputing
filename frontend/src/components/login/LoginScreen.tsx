@@ -86,7 +86,7 @@ export function LoginScreen({ onAuthenticate }: LoginScreenProps) {
                   required
                   minLength={2}
                   autoComplete="username"
-                  placeholder="Tu usuario"
+                  placeholder="empresa/usuario (propietario: usuario)"
                   className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all font-mono"
                 />
               </div>

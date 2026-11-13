@@ -2,6 +2,10 @@
 .env
 .env.local
 .env.*.local
+.env.*
+!.env.example
+!.env.*.example
+!.env.example.*
 
 # Python
 __pycache__/
@@ -12,6 +16,15 @@ venv/
 *.db
 *.sqlite
 *.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+*.sql
+*.sql.gz
+*.dump
+*.rdb
+*.ibd
+mysql_data/
 
 # Subidas de usuarios
 backend/uploads/*
@@ -26,3 +39,35 @@ dist/
 # Sistema
 .DS_Store
 Thumbs.db
+.venv-*/
+
+# Credenciales, claves y configuración privada de proveedores
+.aws/
+.azure/
+.ssh/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+
+# Respaldos, archivos privados y temporales
+backups/
+backup/
+private/
+*.bak
+*.backup
+*.sql.zip
+*.sql.tar.gz
+*.tmp
+*.temp
+*.swp
+*~
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/

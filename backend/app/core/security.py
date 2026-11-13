@@ -1,11 +1,10 @@
-﻿from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
 from backend.app.core.config import get_settings
-
 
 password_context = CryptContext(
     schemes=["pbkdf2_sha256"],
@@ -25,12 +24,16 @@ def verify_dummy_password(password: str) -> bool:
     return password_context.verify(password, _DUMMY_PASSWORD_HASH)
 
 
-def verify_and_update_password(password: str, password_hash: str) -> tuple[bool, str | None]:
+def verify_and_update_password(
+    password: str, password_hash: str
+) -> tuple[bool, str | None]:
     """Check a password and return an upgraded hash when the stored work factor is outdated."""
     return password_context.verify_and_update(password, password_hash)
 
 
-def create_token(subject: str, token_type: Literal["access", "refresh"], token_version: int = 0) -> str:
+def create_token(
+    subject: str, token_type: Literal["access", "refresh"], token_version: int = 0
+) -> str:
     settings = get_settings()
     lifetime = (
         timedelta(minutes=settings.access_token_minutes)
@@ -40,6 +43,9 @@ def create_token(subject: str, token_type: Literal["access", "refresh"], token_v
     now = datetime.now(UTC)
     payload: dict[str, Any] = {
         "sub": subject,
+        "tenant": __import__(
+            "backend.app.core.tenancy", fromlist=["tenant"]
+        ).tenant.get(),
         "type": token_type,
         "iat": now,
         "exp": now + lifetime,
@@ -48,7 +54,9 @@ def create_token(subject: str, token_type: Literal["access", "refresh"], token_v
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
 
 
-def decode_token(token: str, expected_type: Literal["access", "refresh"]) -> tuple[str, int] | None:
+def decode_token(
+    token: str, expected_type: Literal["access", "refresh"]
+) -> tuple[str, int] | None:
     try:
         payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])
     except JWTError:
@@ -60,4 +68,3 @@ def decode_token(token: str, expected_type: Literal["access", "refresh"]) -> tup
     if not isinstance(subject, str) or not isinstance(version, int):
         return None
     return subject, version
-

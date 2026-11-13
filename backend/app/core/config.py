@@ -1,10 +1,9 @@
-﻿from functools import lru_cache
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote_plus
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -28,17 +27,21 @@ class Settings(BaseSettings):
 
     # Base de datos. Por defecto se usa SQLite para que el proyecto funcione
     # sin instalar un servidor. Para MySQL/PostgreSQL define DATABASE_URL_OVERRIDE.
+    tenant_directory: str = "backend/tenants"
     sqlite_path: str = "backend/inventario.db"
     database_url_override: str | None = None
 
     # Compatibilidad con MySQL si se prefiere configurar por partes.
+    mysql_tenant_prefix: str = "invtenant_"
     mysql_host: str = "127.0.0.1"
     mysql_port: int = 3306
     mysql_database: str = "inventario"
     mysql_user: str = "inventario"
     mysql_password: str = ""
 
-    cors_origins: str = "http://localhost:3001,http://127.0.0.1:3001,http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = (
+        "http://localhost:3001,http://127.0.0.1:3001,http://localhost:5173,http://127.0.0.1:5173"
+    )
     upload_directory: str = "backend/uploads"
     public_upload_url: str = "/uploads"
     max_upload_mb: int = 10
@@ -59,7 +62,9 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return [
+            origin.strip() for origin in self.cors_origins.split(",") if origin.strip()
+        ]
 
     @property
     def database_url(self) -> str:
@@ -82,4 +87,3 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()  # type: ignore[call-arg]
-

@@ -5,7 +5,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-
 ADMIN_MODULES = {
     "dashboard",
     "inventario",
@@ -32,7 +31,7 @@ class Schema(BaseModel):
 
 
 class LoginRequest(Schema):
-    usuario: str = Field(min_length=2, max_length=80)
+    usuario: str = Field(min_length=2, max_length=160)
     password: str = Field(min_length=8, max_length=128)
 
 
@@ -41,6 +40,7 @@ class RefreshRequest(Schema):
 
 
 class SessionUser(Schema):
+    owner: bool = False
     id: str
     email: EmailStr
     usuario: str
@@ -103,7 +103,9 @@ class AdminUserUpdate(Schema):
     @field_validator("modulos")
     @classmethod
     def valid_modules(cls, value: list[str] | None) -> list[str] | None:
-        if value is not None and (not value or any(module not in ADMIN_MODULES for module in value)):
+        if value is not None and (
+            not value or any(module not in ADMIN_MODULES for module in value)
+        ):
             raise ValueError("Debe indicar al menos un módulo válido")
         return list(dict.fromkeys(value)) if value else value
 

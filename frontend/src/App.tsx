@@ -1,3 +1,4 @@
+import { SaasPage } from '@/pages/SaasPage';
 import { useCallback, useEffect, useState } from 'react';
 import { AdminLayout } from '@/components/layout/AdminLayout';
 import { LoginScreen } from '@/components/login/LoginScreen';
@@ -38,6 +39,7 @@ export default function App() {
   const { isAuthenticated, session, authenticate, logout } = useAuth();
   const { notify } = useToast();
 
+  const [showOwner, setShowOwner] = useState(true);
   const [activeNav, setActiveNav] = useState<AdminSection>('dashboard');
   const [inventoryState, setInventoryState] = useState<string>('all');
   const [inventario, setInventario] = useState<InventarioRegistro[]>([]);
@@ -224,6 +226,8 @@ export default function App() {
     return <LoginScreen onAuthenticate={authenticate} />;
   }
 
+  if (session.owner && showOwner) return <><button className="p-3" onClick={() => setShowOwner(false)}>Abrir inventario original</button><SaasPage owner onLogout={handleLogout} /></>;
+
   const renderPage = () => {
     switch (activeNav) {
       case 'dashboard':
@@ -285,6 +289,8 @@ export default function App() {
       session={session}
       inventarioCategorias={CATEGORIAS_BASE_TOTAL + inventarioCategorias.length}
     >
+      {session.owner && <button onClick={() => setShowOwner(true)}>Administrar plataforma SaaS</button>}
+      <SaasPage />
       {renderPage()}
     </AdminLayout>
   );

@@ -16,6 +16,7 @@ export interface LoginResult {
 }
 
 export interface AuthSession {
+  owner?: boolean;
   id: string;
   email: string;
   usuario: string;
