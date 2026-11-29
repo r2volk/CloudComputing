@@ -113,7 +113,7 @@ export function SubscriptionsSection({
         <KpiTile
           label="Suscripciones suspendidas"
           value={String(suspendedCount)}
-          hint="Acceso restringido por propietario"
+          hint="Acceso restringido por el administrador de plataforma"
           icon={<PauseCircle className="h-4 w-4" />}
         />
       </div>

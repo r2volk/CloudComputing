@@ -10,12 +10,12 @@ import {
   LogOut,
   Menu,
   PanelLeft,
-  Sparkles,
   Users,
   Warehouse,
   X,
 } from 'lucide-react';
 import { PlanTierBadge } from '@/components/client/ClientPrimitives';
+import { BrandMark } from '@/components/BrandLogo';
 import { ADMIN_CONFIG } from '@/config/site';
 import { CLIENT_NAV_ITEMS } from '@/data/clientDashboardConfig';
 import type { AuthSession } from '@/hooks/useAuth';
@@ -108,17 +108,18 @@ export function ClientShell({
           <button
             type="button"
             onClick={() => handleNavClick(CLIENT_NAV_ITEMS[0])}
+            aria-label="Stockvia · Inicio del panel"
             className="flex min-w-0 cursor-pointer items-center gap-3 text-left"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-              <Sparkles className="h-4 w-4" />
+              <BrandMark />
             </div>
             {!compact && (
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-[#F4F5F7]">
                   {companyName || ADMIN_CONFIG.name}
                 </p>
-                <p className="truncate text-xs text-[#949AA8]">Plan {effectivePlan.name}</p>
+                <p className="truncate text-xs text-[#949AA8]">Stockvia · Plan {effectivePlan.name}</p>
               </div>
             )}
           </button>

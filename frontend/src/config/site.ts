@@ -4,8 +4,16 @@
  * Todas las variables deben empezar con VITE_ para estar disponibles en el cliente.
  */
 
+export const STOCKVIA = {
+  name: 'Stockvia',
+  slogan: 'Tu inventario, bajo control.',
+  markUrl: `${import.meta.env.BASE_URL}stockvia.svg`,
+} as const;
+
+export const PLATFORM_ADMIN_LABEL = 'Administrador de plataforma';
+
 export const ADMIN_CONFIG = {
-  name: import.meta.env.VITE_ADMIN_NAME ?? 'Gestión de Inventario',
+  name: STOCKVIA.name,
   /** URL base versionada del backend. */
   apiUrl: import.meta.env.VITE_API_URL ?? '',
 } as const;

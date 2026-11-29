@@ -97,7 +97,7 @@ export function HeroDashboardPreview() {
             <span className="h-2.5 w-2.5 rounded-full bg-white/30" />
           </div>
           <span className="ms-mono rounded-md border border-white/15 bg-black/50 px-3 py-1 text-xs text-white/85">
-            app.inventario-cloud.com/empresa-andina
+            Stockvia / Vista de demostración
           </span>
         </div>
 

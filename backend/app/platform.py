@@ -565,7 +565,7 @@ def owner(user=Depends(current_user)):
     from backend.app.core.tenancy import tenant
 
     if tenant.get() != "legacy" or not user.is_super_admin:
-        raise HTTPException(403, "Acceso exclusivo del propietario")
+        raise HTTPException(403, "Acceso exclusivo del administrador de plataforma")
     return user
 
 
@@ -1042,7 +1042,7 @@ def provision_company_tenant(
 
             today = date.today()
             ref = payment_reference or f"SIM-{today.year}-{secrets.token_hex(3).upper()}"
-            method_label = payment_method or "Simulación SaaS"
+            method_label = payment_method or "Simulación Stockvia"
             c = Company(
                 id=normalized_id,
                 name=normalized_company,
@@ -1199,7 +1199,7 @@ def create_company(payload: CompanyInput, owner_user=Depends(owner)):
         cycle=payload.cycle,
         active=payload.active if payload.status == "active" else False,
         status=payload.status,
-        payment_method="Simulación SaaS · Consola Propietario",
+        payment_method="Simulación Stockvia · Consola de administración",
     )
     record_security_event(
         category="Empresas",
@@ -1368,7 +1368,7 @@ def update_company(key: str, payload: SubscriptionInput, owner_user=Depends(owne
                     event_detail = f"Datos actualizados para {c.name}."
             elif (not prev_active or prev_status == "suspended") and c.active and c.status == "active":
                 event_type = "Reactivación"
-                event_detail = "Acceso y suscripción reactivados por el propietario SaaS."
+                event_detail = "Acceso y suscripción reactivados por el administrador de plataforma."
             elif prev_plan_id != c.plan_id:
                 event_type = "Cambio de plan"
                 event_detail = f"Actualización de {prev_plan_name or prev_plan_id} a {next_plan.name}."
@@ -1386,7 +1386,7 @@ def update_company(key: str, payload: SubscriptionInput, owner_user=Depends(owne
         if payload.simulate_payment or event_type in {"Renovación", "Cambio de plan"}:
             amount_usd = next_plan.price_monthly_usd or 0
             pay_ref = f"SIM-{date.today().year}-{secrets.token_hex(3).upper()}"
-            pay_method = payload.payment_method or "Simulación SaaS · Consola Propietario"
+            pay_method = payload.payment_method or "Simulación Stockvia · Consola de administración"
             pay_status = "Aprobado (simulado)"
 
         db.add(
@@ -1478,7 +1478,7 @@ def subscriptions():
                         "plan_name": plan_name,
                         "amount_usd": amount or 0,
                         "date": r.created_at.date().isoformat() if r.created_at else r.starts.isoformat(),
-                        "method": r.payment_method or "Simulación SaaS · Registro web",
+                        "method": r.payment_method or "Simulación Stockvia · Registro web",
                         "status": r.payment_status or "Aprobado (simulado)",
                     }
                 )
@@ -2098,7 +2098,7 @@ def update_owner_profile(payload: OwnerProfileInput, owner_user=Depends(owner)):
     with Session(engine) as db:
         db_user = db.get(AdminUser, owner_user.id)
         if not db_user or not db_user.is_super_admin:
-            raise HTTPException(403, "Acceso exclusivo del propietario")
+            raise HTTPException(403, "Acceso exclusivo del administrador de plataforma")
         if clean_email != db_user.email.lower():
             conflict = db.scalar(
                 select(AdminUser).where(
@@ -2122,7 +2122,7 @@ def update_owner_profile(payload: OwnerProfileInput, owner_user=Depends(owner)):
         category="Configuración",
         actor=out["usuario"],
         target=out["usuario"],
-        action="Perfil del propietario actualizado",
+        action="Perfil del administrador de plataforma actualizado",
         detail=f"Nombre: {out['nombre']} · Correo: {out['email']}.",
         result="Exitoso",
     )
@@ -2141,7 +2141,7 @@ def change_owner_password(
     with Session(engine) as db:
         db_user = db.get(AdminUser, owner_user.id)
         if not db_user or not db_user.is_super_admin:
-            raise HTTPException(403, "Acceso exclusivo del propietario")
+            raise HTTPException(403, "Acceso exclusivo del administrador de plataforma")
         owner_snapshot = {
             "id": db_user.id,
             "username": db_user.username,
@@ -2157,7 +2157,7 @@ def change_owner_password(
             category="Seguridad",
             actor=owner_snapshot["username"],
             target=owner_snapshot["username"],
-            action="Intento fallido de cambio de contraseña del propietario",
+            action="Intento fallido de cambio de contraseña de administración",
             result="Contraseña inválida",
         )
         raise HTTPException(400, "La contraseña actual es incorrecta.")
@@ -2166,7 +2166,7 @@ def change_owner_password(
     with Session(engine) as db:
         db_user = db.get(AdminUser, owner_snapshot["id"])
         if not db_user or not db_user.is_super_admin:
-            raise HTTPException(403, "Acceso exclusivo del propietario")
+            raise HTTPException(403, "Acceso exclusivo del administrador de plataforma")
         db_user.password_hash = new_password_hash
         db_user.token_version += 1
         db.commit()
@@ -2179,7 +2179,7 @@ def change_owner_password(
         category="Seguridad",
         actor=username,
         target=username,
-        action="Contraseña del propietario actualizada",
+        action="Contraseña de administración actualizada",
         detail="Credencial renovada y sesiones previas invalidadas.",
         result="Exitoso",
     )

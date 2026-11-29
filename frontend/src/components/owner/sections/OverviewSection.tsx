@@ -97,7 +97,7 @@ export function OverviewSection({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#F4F5F7]">
-            Dashboard general del SaaS
+            Panel general de Stockvia
           </h1>
           <p className="mt-1 text-sm text-[#949AA8]">
             Supervisión global del negocio, ingresos simulados por suscripción y actividad multiempresa.
@@ -249,7 +249,7 @@ export function OverviewSection({
                 {companies.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-4 py-10 text-center text-sm text-[#949AA8]">
-                      Aún no existen empresas registradas en el catálogo SaaS.
+                      Aún no existen empresas registradas en Stockvia.
                     </td>
                   </tr>
                 ) : (

@@ -77,7 +77,7 @@ export function StatisticsSection({
     <div className="space-y-6 owner-view-enter">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-[#F4F5F7]">
-          Estadísticas del negocio SaaS
+          Estadísticas de Stockvia
         </h1>
         <p className="mt-1 text-sm text-[#949AA8]">
           Análisis de ingresos simulados, crecimiento de clientes y consumo de recursos por empresa.

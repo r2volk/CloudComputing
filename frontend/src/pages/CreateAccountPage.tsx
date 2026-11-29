@@ -6,6 +6,7 @@ import { CheckoutStep } from '@/components/onboarding/CheckoutStep';
 import { ConfirmationStep } from '@/components/onboarding/ConfirmationStep';
 import { OnboardingProgress } from '@/components/onboarding/OnboardingProgress';
 import { PlanStep } from '@/components/onboarding/PlanStep';
+import { BrandLogo } from '@/components/BrandLogo';
 import { ADMIN_CONFIG } from '@/config/site';
 import { PRICING_PLANS } from '@/data/landing';
 import type { PlanId, PricingPlan } from '@/data/landing';
@@ -250,24 +251,7 @@ export function CreateAccountPage({
             onClick={() => onNavigate('/')}
             className="inline-flex cursor-pointer items-center gap-3 text-[18px] font-medium tracking-[-0.025em] text-white transition-opacity hover:opacity-85"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect
-                x="3.5"
-                y="3.5"
-                width="17"
-                height="17"
-                rx="4.5"
-                stroke="currentColor"
-                strokeWidth="1.7"
-              />
-              <path
-                d="M8.5 12h7M12 8.5v7"
-                stroke="#a9c6ff"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span>{ADMIN_CONFIG.name}</span>
+            <BrandLogo variant="white" height={28} />
           </button>
 
           <div className="flex items-center gap-6">
@@ -304,8 +288,8 @@ export function CreateAccountPage({
               Alta de empresa · Pago simulado
             </span>
             <h1 className="ms-display mt-3 text-[clamp(2rem,4.4vw,3.4rem)] font-medium leading-[1.06] tracking-[-0.04em] text-white">
-              Activa tu espacio{' '}
-              <em className="ms-serif text-[1.08em] text-[#a9c6ff]">en la nube.</em>
+              Crea tu cuenta{' '}
+              <em className="ms-serif text-[1.08em] text-[#a9c6ff]">en Stockvia.</em>
             </h1>
           </div>
         )}

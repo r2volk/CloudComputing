@@ -121,7 +121,7 @@ export function OwnerDashboardPage({
       const msg =
         err instanceof Error
           ? err.message
-          : 'No se pudo cargar la información del propietario desde el servidor.';
+          : 'No se pudo cargar la información de administración desde el servidor.';
       setLoadError(msg);
       if (silent) notify(msg);
     } finally {
@@ -251,7 +251,7 @@ export function OwnerDashboardPage({
         status: reactivating ? 'active' : 'suspended',
         event_type: reactivating ? 'Reactivación' : 'Suspensión',
         event_detail: reactivating
-          ? 'Acceso y suscripción reactivados por el propietario SaaS.'
+          ? 'Acceso y suscripción reactivados por el administrador de plataforma.'
           : 'Cuenta suspendida preventivamente desde la consola administrativa.',
       });
       await refreshAll(true);
@@ -291,7 +291,7 @@ export function OwnerDashboardPage({
         event_type: 'Renovación',
         event_detail: `Renovación mensual simulada (${plan?.name ?? company.planId}) extendida hasta ${nextExpiry}.`,
         simulate_payment: true,
-        payment_method: 'Simulación SaaS · Renovación manual',
+        payment_method: 'Simulación Stockvia · Renovación manual',
       });
       await refreshAll(true);
       notify(`Renovación simulada registrada hasta ${nextExpiry} para ${company.name}.`);
@@ -325,7 +325,7 @@ export function OwnerDashboardPage({
         event_type: 'Cambio de plan',
         event_detail: `Actualización de ${prevPlan?.name ?? company.planId} a ${nextPlan?.name ?? nextPlanId}.`,
         simulate_payment: true,
-        payment_method: 'Simulación SaaS · Cambio de plan',
+        payment_method: 'Simulación Stockvia · Cambio de plan',
       });
       await refreshAll(true);
       notify(`${company.name} actualizada al plan ${nextPlan?.name ?? nextPlanId}.`);
@@ -341,7 +341,7 @@ export function OwnerDashboardPage({
     const saved = await saveOwnerProfile(payload);
     onSessionUpdated?.({ nombre: saved.nombre, email: saved.email });
     await refreshAll(true);
-    notify('Perfil del propietario guardado correctamente.');
+    notify('Perfil del administrador de plataforma guardado correctamente.');
   };
 
   const handleChangePassword = async (payload: {
@@ -353,7 +353,7 @@ export function OwnerDashboardPage({
       new_password: payload.newPassword,
     });
     await refreshAll(true);
-    notify('Contraseña del propietario actualizada de forma segura.');
+    notify('Contraseña de administración actualizada de forma segura.');
   };
 
   const handleUpdateContactInquiryStatus = async (
@@ -406,7 +406,7 @@ export function OwnerDashboardPage({
 
       {loading && companies.length === 0 && plans.length === 0 ? (
         <div className="rounded-xl border border-[#2A2E37] bg-[#181A20] p-10 text-center text-sm text-[#949AA8]">
-          Cargando catálogo SaaS desde el backend...
+          Cargando catálogo de Stockvia…
         </div>
       ) : (
         <>

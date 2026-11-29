@@ -6,7 +6,7 @@ export const OWNER_NAV_ITEMS: OwnerNavItem[] = [
     label: 'Dashboard general',
     shortLabel: 'General',
     route: '/admin',
-    subtitle: 'Indicadores reales del negocio SaaS, ingresos simulados y pulso de cuentas.',
+    subtitle: 'Indicadores reales de Stockvia, ingresos simulados y pulso de cuentas.',
   },
   {
     id: 'empresas',
@@ -48,7 +48,7 @@ export const OWNER_NAV_ITEMS: OwnerNavItem[] = [
     label: 'Configuración',
     shortLabel: 'Ajustes',
     route: '/admin/configuracion',
-    subtitle: 'Perfil del propietario, credenciales, parámetros globales y alertas.',
+    subtitle: 'Perfil del administrador de plataforma, credenciales, parámetros globales y alertas.',
   },
 ];
 

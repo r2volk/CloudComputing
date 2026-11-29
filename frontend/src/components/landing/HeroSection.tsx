@@ -78,15 +78,14 @@ export function HeroSection({ isAuthenticated: _isAuthenticated, onNavigate }: H
             className="ms-headline-line ms-appear ms-appear--mask"
             style={{ '--d': '0.24s' } as React.CSSProperties}
           >
-            Gestiona el inventario
+            Tu inventario,
           </span>
           <span
             className="ms-headline-line ms-appear ms-appear--mask sm:whitespace-nowrap"
             style={{ '--d': '0.4s' } as React.CSSProperties}
           >
-            de tu empresa{' '}
             <em className="ms-serif ms-em-focus text-[1.1em] tracking-[-0.02em] text-[#a9c6ff]">
-              en la nube.
+              bajo control.
             </em>
           </span>
         </h1>

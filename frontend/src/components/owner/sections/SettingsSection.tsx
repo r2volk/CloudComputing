@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bell, Eye, EyeOff, KeyRound, Save, Settings2, UserCog } from 'lucide-react';
 import { OwnerCard, ToggleSwitch } from '@/components/owner/OwnerPrimitives';
+import { STOCKVIA } from '@/config/site';
 import type { AuthSession } from '@/hooks/useAuth';
 import type { DemoOwnerSettings } from '@/types/ownerDashboard';
 
@@ -29,6 +30,10 @@ export function SettingsSection({
 
   const [formSettings, setFormSettings] = useState<DemoOwnerSettings>(settings);
   const [settingsSaving, setSettingsSaving] = useState(false);
+  // Show the current brand for old defaults while keeping the saved value until the field is edited.
+  const platformName = /^(gestión de inventario|inventario saas(?: cloud)?|saas)$/i.test(
+    formSettings.platformName.trim(),
+  ) ? STOCKVIA.name : formSettings.platformName;
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -143,15 +148,15 @@ export function SettingsSection({
           Configuración de la plataforma
         </h1>
         <p className="mt-1 text-sm text-[#949AA8]">
-          Perfil del propietario, credenciales, parámetros globales y preferencias persistentes.
+          Perfil del administrador de plataforma, credenciales, parámetros globales y preferencias persistentes.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         {/* Owner profile */}
         <OwnerCard
-          title="Perfil del propietario SaaS"
-          subtitle="Datos de identidad guardados en la cuenta del propietario"
+          title="Perfil del administrador de plataforma"
+          subtitle="Datos de identidad guardados en la cuenta de administración"
           action={<UserCog className="h-4 w-4 text-blue-400" />}
         >
           <form onSubmit={(e) => void handleProfileSubmit(e)} className="space-y-4">
@@ -203,7 +208,7 @@ export function SettingsSection({
               <div className="flex items-center gap-2">
                 <span className="text-[#949AA8]">Rol asignado:</span>
                 <span className="rounded-md border border-blue-500/35 bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-300">
-                  Propietario SaaS (Global)
+                  Administrador de plataforma
                 </span>
               </div>
               <button
@@ -221,7 +226,7 @@ export function SettingsSection({
         {/* Change password */}
         <OwnerCard
           title="Cambiar contraseña"
-          subtitle="Actualiza la contraseña real del propietario (mínimo 12 caracteres)"
+          subtitle="Actualiza la contraseña de administración (mínimo 12 caracteres)"
           action={
             <button
               type="button"
@@ -309,10 +314,10 @@ export function SettingsSection({
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="block space-y-1.5">
-                <span className="text-sm font-medium text-[#C4C8D4]">Nombre comercial SaaS</span>
+                <span className="text-sm font-medium text-[#C4C8D4]">Nombre comercial de la plataforma</span>
                 <input
                   type="text"
-                  value={formSettings.platformName}
+                  value={platformName}
                   onChange={(e) =>
                     setFormSettings({ ...formSettings, platformName: e.target.value })
                   }
@@ -359,7 +364,7 @@ export function SettingsSection({
                   },
                   {
                     key: 'enforceMfaForOwners',
-                    label: 'Registrar preferencia de verificación adicional en accesos de propietario',
+                    label: 'Registrar preferencia de verificación adicional en accesos de administración',
                   },
                   {
                     key: 'maintenanceBanner',
@@ -385,7 +390,7 @@ export function SettingsSection({
 
         <OwnerCard
           title="Preferencias de notificaciones"
-          subtitle="Alertas operativas y financieras guardadas para el propietario"
+          subtitle="Alertas operativas y financieras guardadas para el administrador de plataforma"
           action={<Bell className="h-4 w-4 text-blue-400" />}
         >
           <div className="space-y-2.5">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import { ADMIN_CONFIG } from '@/config/site';
+import { BrandLogo } from '@/components/BrandLogo';
 import { LANDING_NAV_LINKS } from '@/data/landing';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 
@@ -75,11 +75,7 @@ export function LandingHeader({
             }}
             className="inline-flex items-center gap-3 justify-self-start text-[18px] font-medium tracking-[-0.025em] text-white transition-opacity hover:opacity-85"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" stroke="currentColor" strokeWidth="1.7" />
-              <path d="M8.5 12h7M12 8.5v7" stroke="#a9c6ff" strokeWidth="1.7" strokeLinecap="round" />
-            </svg>
-            <span className="whitespace-nowrap">{ADMIN_CONFIG.name}</span>
+            <BrandLogo variant="white" height={28} />
           </a>
 
           {/* Bare editorial links — larger & crisp */}

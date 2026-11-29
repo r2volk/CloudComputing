@@ -65,7 +65,7 @@ export function SecuritySection({
     },
     {
       id: 'db',
-      name: 'Catálogo central SaaS',
+      name: 'Catálogo central de Stockvia',
       status: runtimeStatus?.databaseConnected ? 'Conectado' : 'Sin conexión',
       metaLabel: runtimeStatus?.databaseBackend || 'Base de datos local',
       icon: Database,
@@ -127,7 +127,7 @@ export function SecuritySection({
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <OwnerCard
           title="Historial de accesos e intentos de inicio de sesión"
-          subtitle="Intentos reales registrados desde el inicio de sesión de propietarios y empresas"
+          subtitle="Intentos reales registrados desde el inicio de sesión de administradores de plataforma y empresas"
           className="xl:col-span-8"
           action={
             <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#2A2E37] bg-[#14161B] p-1 text-xs font-medium">
@@ -209,7 +209,7 @@ export function SecuritySection({
 
         <OwnerCard
           title="Auditoría administrativa"
-          subtitle="Bitácora real de cambios ejecutados en el catálogo SaaS"
+          subtitle="Bitácora real de cambios ejecutados en el catálogo de Stockvia"
           className="xl:col-span-4"
           action={<FileSearch className="h-4 w-4 text-blue-400" />}
         >

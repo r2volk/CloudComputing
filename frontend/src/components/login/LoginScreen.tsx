@@ -12,7 +12,8 @@ import {
   ShieldCheck,
   User,
 } from 'lucide-react';
-import { ADMIN_CONFIG } from '@/config/site';
+import { BrandLogo } from '@/components/BrandLogo';
+import { PLATFORM_ADMIN_LABEL } from '@/config/site';
 import type { AuthSession, LoginCredentials, LoginResult } from '@/hooks/useAuth';
 import { describeSessionTarget } from '@/lib/authRouting';
 
@@ -93,24 +94,7 @@ export function LoginScreen({
             onClick={onGoHome}
             className="inline-flex cursor-pointer items-center gap-3 text-[18px] font-medium tracking-[-0.025em] text-white transition-opacity hover:opacity-85"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect
-                x="3.5"
-                y="3.5"
-                width="17"
-                height="17"
-                rx="4.5"
-                stroke="currentColor"
-                strokeWidth="1.7"
-              />
-              <path
-                d="M8.5 12h7M12 8.5v7"
-                stroke="#a9c6ff"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span>{ADMIN_CONFIG.name}</span>
+            <BrandLogo variant="white" height={28} />
           </button>
 
           <div className="flex items-center gap-6">
@@ -253,7 +237,7 @@ export function LoginScreen({
                     />
                   </div>
                   <p className="mt-2 text-xs text-[#b8c0cf]">
-                    Propietario SaaS: <span className="ms-mono text-white/90">usuario</span> · Empresa:{' '}
+                    {PLATFORM_ADMIN_LABEL}: <span className="ms-mono text-white/90">usuario</span> · Empresa:{' '}
                     <span className="ms-mono text-[#a9c6ff]">codigo/usuario</span>
                   </p>
                 </div>

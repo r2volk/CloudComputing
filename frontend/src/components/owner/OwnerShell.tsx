@@ -14,11 +14,11 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { AvatarInitials } from '@/components/owner/OwnerPrimitives';
-import { ADMIN_CONFIG } from '@/config/site';
+import { BrandMark } from '@/components/BrandLogo';
+import { ADMIN_CONFIG, PLATFORM_ADMIN_LABEL } from '@/config/site';
 import { OWNER_NAV_ITEMS } from '@/data/ownerDashboardDemo';
 import type { AuthSession } from '@/hooks/useAuth';
 import type { OwnerSection } from '@/types/ownerDashboard';
@@ -37,7 +37,7 @@ const SECTION_ICONS: Record<OwnerSection, ComponentType<{ className?: string }>>
 
 const NAV_GROUPS: Array<{ label: string; ids: OwnerSection[] }> = [
   { label: 'General', ids: ['general'] },
-  { label: 'Negocio SaaS', ids: ['empresas', 'planes', 'suscripciones', 'estadisticas'] },
+  { label: 'Gestión comercial', ids: ['empresas', 'planes', 'suscripciones', 'estadisticas'] },
   { label: 'Plataforma', ids: ['seguridad', 'configuracion'] },
 ];
 
@@ -133,17 +133,18 @@ export function OwnerShell({
           <button
             type="button"
             onClick={() => handleNavClick('general', '/admin')}
+            aria-label="Stockvia · Inicio del panel"
             className="flex min-w-0 cursor-pointer items-center gap-3 text-left"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-              <Sparkles className="h-4 w-4" />
+              <BrandMark />
             </div>
             {!compact && (
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-[#F4F5F7]">
                   {ADMIN_CONFIG.name}
                 </p>
-                <p className="truncate text-xs text-[#949AA8]">Consola SaaS</p>
+                <p className="truncate text-xs text-[#949AA8]">Administración de plataforma</p>
               </div>
             )}
           </button>
@@ -163,7 +164,7 @@ export function OwnerShell({
         {/* Grouped Navigation */}
         <nav
           className="flex-1 space-y-5 overflow-y-auto px-3 py-5"
-          aria-label="Navegación del propietario SaaS"
+          aria-label="Navegación de administración de plataforma"
         >
           {NAV_GROUPS.map((group) => {
             const items = group.ids
@@ -235,8 +236,11 @@ export function OwnerShell({
                   <p className="truncate text-sm font-medium text-[#F4F5F7]">
                     {session.nombre || session.usuario}
                   </p>
-                  <span className="shrink-0 rounded border border-blue-500/35 bg-blue-500/15 px-1.5 py-0.5 text-[11px] font-medium text-blue-300">
-                    Owner
+                  <span
+                    title={PLATFORM_ADMIN_LABEL}
+                    className="shrink-0 rounded border border-blue-500/35 bg-blue-500/15 px-1.5 py-0.5 text-[11px] font-medium text-blue-300"
+                  >
+                    Admin
                   </span>
                 </div>
                 <p className="truncate text-xs text-[#949AA8]">
@@ -329,7 +333,7 @@ export function OwnerShell({
             <div className="hidden h-5 w-px bg-[#2A2E37] sm:block" />
 
             <div className="flex min-w-0 items-center gap-1.5 text-sm">
-              <span className="hidden text-[#949AA8] sm:inline">Propietario</span>
+              <span className="hidden text-[#949AA8] sm:inline">{PLATFORM_ADMIN_LABEL}</span>
               <ChevronRight className="hidden h-4 w-4 text-[#646B7A] sm:inline" />
               <span className="truncate font-semibold text-[#F4F5F7]">
                 {currentMeta.label}
@@ -356,7 +360,7 @@ export function OwnerShell({
             </form>
 
             <span className="hidden items-center rounded-md border border-blue-500/30 bg-blue-500/12 px-2.5 py-1 text-xs font-medium text-blue-300 xl:inline-flex">
-              En vivo · SaaS
+              Stockvia · En vivo
             </span>
 
             <button

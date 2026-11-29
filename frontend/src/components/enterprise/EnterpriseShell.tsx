@@ -18,6 +18,7 @@ import {
   Warehouse,
   X,
 } from 'lucide-react';
+import { BrandMark } from '@/components/BrandLogo';
 import { ADMIN_CONFIG } from '@/config/site';
 import {
   ENTERPRISE_NAV_ITEMS,
@@ -122,10 +123,11 @@ export function EnterpriseShell({
           <button
             type="button"
             onClick={() => handleNavClick('ejecutivo', '/empresa')}
+            aria-label="Stockvia · Inicio del panel"
             className="flex min-w-0 cursor-pointer items-center gap-3 text-left"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5C47A]/45 bg-gradient-to-br from-[#2B2518] to-[#1D2028] text-[#F3DDA8] shadow-sm">
-              <Crown className="h-4 w-4" />
+              <BrandMark />
             </div>
             {!compact && (
               <div className="min-w-0">
@@ -133,7 +135,7 @@ export function EnterpriseShell({
                   {companyName || ADMIN_CONFIG.name}
                 </p>
                 <p className="truncate text-xs font-medium text-[#E5C47A]">
-                  Suite Empresarial
+                  Stockvia · Empresarial
                 </p>
               </div>
             )}

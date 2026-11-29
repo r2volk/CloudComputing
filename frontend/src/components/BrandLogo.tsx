@@ -1,6 +1,5 @@
-import { Boxes } from 'lucide-react';
 import type { FC } from 'react';
-import { ADMIN_CONFIG } from '@/config/site';
+import { STOCKVIA } from '@/config/site';
 
 interface BrandLogoProps {
   className?: string;
@@ -14,20 +13,23 @@ const variantClasses = {
   dark: 'text-slate-900',
 } as const;
 
-/** Identidad visual genérica del sistema de inventario. */
+export function BrandMark({ className = 'size-6' }: { className?: string }) {
+  return (
+    <img src={STOCKVIA.markUrl} alt="" width={64} height={64} className={`block shrink-0 ${className}`} />
+  );
+}
+
 export const BrandLogo: FC<BrandLogoProps> = ({
   className = '',
   variant = 'brand',
   height = 36,
 }) => (
-  <div
+  <span
     className={`flex select-none items-center gap-2.5 font-extrabold tracking-tight ${variantClasses[variant]} ${className}`}
     style={{ height: `${height}px` }}
-    aria-label={ADMIN_CONFIG.name}
+    aria-label={STOCKVIA.name}
   >
-    <span className="flex aspect-square h-full items-center justify-center rounded-lg bg-current/10">
-      <Boxes className="h-[58%] w-[58%]" aria-hidden="true" />
-    </span>
-    <span className="whitespace-nowrap text-base">{ADMIN_CONFIG.name}</span>
-  </div>
+    <BrandMark className="aspect-square h-full w-auto" />
+    <span className="whitespace-nowrap text-base">{STOCKVIA.name}</span>
+  </span>
 );

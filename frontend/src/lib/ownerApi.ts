@@ -1,3 +1,4 @@
+import { PLATFORM_ADMIN_LABEL, STOCKVIA } from '@/config/site';
 import { apiRequest } from '@/lib/api';
 import type {
   CompanyStatus,
@@ -355,6 +356,15 @@ function mapCompany(c: CompanyApiDto): DemoCompany {
   };
 }
 
+function platformDisplayText(text: string): string {
+  return text
+    .replace(/propietario SaaS/gi, (label) =>
+      label.startsWith('P') ? PLATFORM_ADMIN_LABEL : PLATFORM_ADMIN_LABEL.toLowerCase(),
+    )
+    .replace(/Simulación SaaS/g, `Simulación ${STOCKVIA.name}`)
+    .replace(/Consola Propietario/g, 'Consola de administración');
+}
+
 function mapSettings(s: SettingsApiDto): DemoOwnerSettings {
   return {
     platformName: s.platform_name,
@@ -411,7 +421,7 @@ export async function fetchOwnerDashboardSnapshot(): Promise<OwnerDashboardSnaps
       companyName: evt.company_name,
       companyCode: evt.company_id,
       type: evt.type,
-      detail: evt.detail,
+      detail: platformDisplayText(evt.detail),
       date: evt.date,
       amountUsd: evt.amount_usd ?? undefined,
     })),
@@ -423,7 +433,7 @@ export async function fetchOwnerDashboardSnapshot(): Promise<OwnerDashboardSnaps
       planName: pay.plan_name,
       amountUsd: pay.amount_usd,
       date: pay.date,
-      method: pay.method,
+      method: platformDisplayText(pay.method),
       status: pay.status,
     })),
     stats: {
@@ -456,7 +466,7 @@ export async function fetchOwnerDashboardSnapshot(): Promise<OwnerDashboardSnaps
       id: entry.id,
       timestamp: entry.timestamp,
       actor: entry.actor,
-      scope: entry.scope,
+      scope: platformDisplayText(entry.scope),
       companyCode: entry.company_code,
       ip: entry.ip,
       location: entry.device || 'Navegador',
@@ -465,9 +475,9 @@ export async function fetchOwnerDashboardSnapshot(): Promise<OwnerDashboardSnaps
     auditLogs: securityDto.audit_logs.map((item) => ({
       id: item.id,
       timestamp: item.timestamp,
-      actor: item.actor,
+      actor: item.actor === 'Propietario SaaS' ? PLATFORM_ADMIN_LABEL : item.actor,
       action: item.action,
-      detail: item.detail,
+      detail: item.detail === undefined ? undefined : platformDisplayText(item.detail),
       target: item.target,
       category: item.category,
     })),

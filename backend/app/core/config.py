@@ -15,7 +15,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Gestión de Inventario API"
+    app_name: str = "Stockvia API"
     environment: str = "development"
     api_v1_prefix: str = "/api/v1"
     secret_key: str = Field(

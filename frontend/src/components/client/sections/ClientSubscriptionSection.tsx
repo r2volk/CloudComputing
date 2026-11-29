@@ -202,7 +202,7 @@ export function ClientSubscriptionSection({
     <div className="space-y-6 owner-view-enter">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-[#F4F5F7]">
-          Mi suscripción SaaS
+          Mi suscripción a Stockvia
         </h1>
         <p className="mt-1 text-sm text-[#949AA8]">
           Resumen comercial, fecha de vencimiento, consumo real y opciones simuladas de renovación o cambio de plan.

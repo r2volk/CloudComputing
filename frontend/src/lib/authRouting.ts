@@ -1,3 +1,4 @@
+import { PLATFORM_ADMIN_LABEL } from '@/config/site';
 import type { AuthSession } from '@/hooks/useAuth';
 
 export type DashboardRoute = '/admin' | '/app' | '/empresa';
@@ -20,8 +21,8 @@ export function describeSessionTarget(session: AuthSession): {
   const route = resolveDashboardRoute(session);
   if (route === '/admin') {
     return {
-      badge: 'Propietario SaaS',
-      destinationLabel: 'Dashboard de administración SaaS',
+      badge: PLATFORM_ADMIN_LABEL,
+      destinationLabel: 'Panel de administración de Stockvia',
       route,
     };
   }

@@ -371,7 +371,7 @@ export function DualAnalyticsChart({ data, mrrUsd, arrUsd }: DualAnalyticsChartP
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold tracking-tight text-[#F4F5F7]">
-            Rendimiento comercial del SaaS
+            Rendimiento comercial de Stockvia
           </h2>
           <p className="mt-0.5 text-sm text-[#949AA8]">
             Evolución de ingresos recurrentes simulados y cartera de clientes
