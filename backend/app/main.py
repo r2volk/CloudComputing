@@ -1,5 +1,7 @@
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from hashlib import sha256
 from pathlib import Path
 
 import anyio
@@ -8,7 +10,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.responses import FileResponse
+from starlette.staticfiles import NotModifiedResponse
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
@@ -360,6 +365,26 @@ class ReactFiles(StaticFiles):
             if exc.status_code != 404 or Path(path).suffix:
                 raise
             return await super().get_response("index.html", scope)
+
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        file = Path(full_path)
+        if file.suffix == ".html":
+            response = FileResponse(file, stat_result=stat_result, status_code=status_code)
+            response.headers["Cache-Control"] = "no-cache, max-age=0, must-revalidate"
+            etag = f'"{sha256(file.read_bytes()).hexdigest()}"'
+            response.headers["ETag"] = etag
+            # Deployments can reuse modification times. Only validate HTML by content.
+            validators = Headers(scope=scope).get("if-none-match", "").split(",")
+            if any(tag.strip().removeprefix("W/") in {etag, "*"} for tag in validators):
+                return NotModifiedResponse(response.headers)
+            return response
+
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        if file.parent == Path(self.directory).resolve() / "static" and re.fullmatch(
+            r".+-[A-Za-z0-9_-]{8}\.(?:js|css)", file.name
+        ):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
 
 frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
