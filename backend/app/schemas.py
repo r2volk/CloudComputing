@@ -170,8 +170,9 @@ class InventoryStateOut(Schema):
 
 class InventoryIn(Schema):
     categoriaId: str
-    sku: str = Field(min_length=1)
-    qr: str = Field(min_length=1)
+    sku: str = ""
+    qr: str = ""
+    autoGenerarIdentificadores: bool = False
     foto: str = ""
     item: str | None = None
     marca: str = ""
@@ -196,9 +197,14 @@ class InventoryIn(Schema):
     especificacionesPersonalizadas: dict[str, str] = {}
 
 
+class InventoryUpdate(InventoryIn):
+    version: int = Field(..., ge=1)
+
+
 class InventoryOut(InventoryIn):
     id: str
     categoria: int
+    version: int = 1
     # Un equipo vendido se conserva en el historial sin ubicación física.
     ubicacion: str = Field(default="", max_length=255)
 
@@ -251,12 +257,18 @@ class InventoryCategoryAvailability(Schema):
 
 
 class InventoryLocationSummary(Schema):
-    ubicacion: Literal["Almacén 1", "Almacén 2", "Almacén 3", "Taller", "Alquilado"]
+    ubicacion: str
     total: int
     disponibles: int
     alquiler: int
     mantenimiento: int
     categorias: list[InventoryCategoryAvailability] = Field(default_factory=list)
+
+
+class MonthlyMovementPoint(Schema):
+    month: str
+    movements: int
+    availabilityPct: int | None = None
 
 
 class DashboardOut(Schema):
@@ -266,3 +278,31 @@ class DashboardOut(Schema):
     categorias: list[InventoryCategoryAvailability]
     valorInventario: float
     movimientosRecientes: list[AuditOut]
+    tendenciaMensual: list[MonthlyMovementPoint] = Field(default_factory=list)
+
+
+class WarehouseIn(Schema):
+    nombre: str = Field(min_length=2, max_length=160)
+    codigo: str = Field(min_length=2, max_length=40)
+    ubicacionClave: str | None = Field(default=None, min_length=2, max_length=120)
+    direccion: str = Field(default="", max_length=240)
+    responsable: str = Field(default="", max_length=160)
+    capacidad: int = Field(default=300, ge=1, le=1000000)
+    estado: Literal["Operativo", "Alta ocupación", "En ajuste"] = "Operativo"
+    region: str = Field(default="", max_length=80)
+
+
+class WarehouseOut(Schema):
+    id: str
+    codigo: str
+    nombre: str
+    ubicacionClave: str
+    direccion: str
+    responsable: str
+    capacidad: int
+    estado: str
+    region: str
+    total: int = 0
+    disponibles: int = 0
+    alquiler: int = 0
+    mantenimiento: int = 0

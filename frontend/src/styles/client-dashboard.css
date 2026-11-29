@@ -1,0 +1,77 @@
+/* Scoped Shadcn dark-charcoal styling so shared operational modals (InventoryModal,
+   InventoryScannerModal) match both the Client and Enterprise dashboards cleanly. */
+
+.ms-client-dark-modal {
+  color: #f4f5f7;
+}
+
+.ms-client-dark-modal input:not([type='file']):not([type='checkbox']):not([type='radio']),
+.ms-client-dark-modal select,
+.ms-client-dark-modal textarea {
+  background-color: #14161b !important;
+  color: #f4f5f7 !important;
+  border-color: #2e333e !important;
+}
+
+.ms-client-dark-modal input:read-only,
+.ms-client-dark-modal input[aria-readonly='true'] {
+  background-color: #1d2028 !important;
+  color: #93c5fd !important;
+}
+
+.ms-client-dark-modal select option {
+  background-color: #181a20;
+  color: #f4f5f7;
+}
+
+.ms-client-dark-modal label,
+.ms-client-dark-modal .text-slate-600,
+.ms-client-dark-modal .text-slate-700,
+.ms-client-dark-modal .text-slate-800,
+.ms-client-dark-modal .text-slate-900 {
+  color: #d5dae4 !important;
+}
+
+.ms-client-dark-modal .text-slate-500,
+.ms-client-dark-modal .text-slate-400 {
+  color: #949aa8 !important;
+}
+
+.ms-client-dark-modal .bg-white,
+.ms-client-dark-modal .bg-white\/95,
+.ms-client-dark-modal .bg-slate-50 {
+  background-color: #181a20 !important;
+}
+
+.ms-client-dark-modal .bg-slate-100 {
+  background-color: #20232b !important;
+}
+
+.ms-client-dark-modal .bg-brand-soft,
+.ms-client-dark-modal .bg-brand-soft\/60 {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+  border-color: rgba(59, 130, 246, 0.35) !important;
+  color: #93c5fd !important;
+}
+
+.ms-client-dark-modal .text-brand {
+  color: #60a5fa !important;
+}
+
+.ms-client-dark-modal .bg-brand {
+  background-color: #f4f5f7 !important;
+  color: #111216 !important;
+}
+
+.ms-client-dark-modal .bg-brand:hover {
+  background-color: #ffffff !important;
+}
+
+.ms-client-dark-modal .border-slate-200,
+.ms-client-dark-modal .border-slate-300 {
+  border-color: #2a2e37 !important;
+}
+
+.ms-client-dark-modal .hover\:bg-slate-100:hover {
+  background-color: #252932 !important;
+}

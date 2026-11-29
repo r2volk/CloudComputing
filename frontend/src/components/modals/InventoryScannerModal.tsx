@@ -9,6 +9,7 @@ interface InventoryScannerModalProps {
   isOpen: boolean;
   onClose: () => void;
   onFound: (registro: InventarioRegistro) => void;
+  dark?: boolean;
 }
 
 type ScannerStatus = 'idle' | 'requesting' | 'scanning' | 'decoding' | 'searching' | 'denied' | 'unavailable' | 'insecure' | 'not-found';
@@ -28,7 +29,12 @@ const STATUS_TEXT: Record<ScannerStatus, string> = {
   'not-found': 'El QR no pertenece a ningún producto registrado.',
 };
 
-export function InventoryScannerModal({ isOpen, onClose, onFound }: InventoryScannerModalProps) {
+export function InventoryScannerModal({
+  isOpen,
+  onClose,
+  onFound,
+  dark = false,
+}: InventoryScannerModalProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const captureInputRef = useRef<HTMLInputElement>(null);
   const controlsRef = useRef<ScannerControls | null>(null);
@@ -177,6 +183,7 @@ export function InventoryScannerModal({ isOpen, onClose, onFound }: InventorySca
       icon={<ScanLine className="h-4 w-4" />}
       headerClass="bg-slate-900"
       panelClass="max-w-xl"
+      dark={dark}
     >
       <div className="flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
         <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-slate-950">

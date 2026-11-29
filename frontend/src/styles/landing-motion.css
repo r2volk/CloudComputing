@@ -1,0 +1,463 @@
+/* Scoped visual tokens, surfaces, and entrance motion for the public SaaS surface */
+
+.ms-landing {
+  --ms-bg: #000000;
+  --ms-surface: #07080c;
+  --ms-paper: #f5f5f3;
+  --ms-ink: #0c0d10;
+  --ms-muted: #c2c8d6;
+  --ms-accent: #a9c6ff;
+  --ms-border: rgba(255, 255, 255, 0.14);
+  --ms-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ms-ease-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ms-ease-standard: cubic-bezier(0.25, 0.1, 0.25, 1);
+
+  background-color: var(--ms-bg);
+  color: #ffffff;
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.ms-display {
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+.ms-serif {
+  font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.ms-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Fixed subtle film grain to eliminate flat digital banding */
+.ms-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.32;
+  background-size: 200px 200px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
+}
+
+/* Liquid-glass surface with masked 1.4px gradient hairline rim */
+.ms-liquid-glass {
+  position: relative;
+  overflow: hidden;
+  border: none;
+  background: rgba(255, 255, 255, 0.035);
+  background-blend-mode: luminosity;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12);
+}
+
+.ms-liquid-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.4px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, var(--rim-a, 0.42)) 0%,
+    rgba(255, 255, 255, var(--rim-b, 0.14)) 20%,
+    rgba(255, 255, 255, 0) 40%,
+    rgba(255, 255, 255, 0) 60%,
+    rgba(255, 255, 255, var(--rim-b, 0.14)) 80%,
+    rgba(255, 255, 255, var(--rim-a, 0.42)) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.ms-liquid-glass--strong {
+  background: rgba(8, 10, 16, 0.78);
+  -webkit-backdrop-filter: blur(42px);
+  backdrop-filter: blur(42px);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.55),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16);
+}
+
+.ms-liquid-glass--strong::before {
+  --rim-a: 0.48;
+  --rim-b: 0.18;
+}
+
+/* Pointer-tracking spotlight hover surface */
+.ms-spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.ms-spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(169, 198, 255, 0.16),
+    transparent 70%
+  );
+}
+
+.ms-spotlight-card:hover::before {
+  opacity: 1;
+}
+
+/* Infinite seamless marquee */
+.ms-marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+
+.ms-marquee-track {
+  display: flex;
+  width: max-content;
+  gap: 12px;
+  animation: ms-marquee-scroll 34s linear infinite;
+}
+
+.ms-marquee:hover .ms-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes ms-marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Animated step progress line */
+.ms-step-line {
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 1s var(--ms-ease-expo) 0.15s;
+}
+
+.ms-step-line.is-visible {
+  transform: scaleX(1);
+}
+
+/* Machined chrome & frosted ghost pill CTA buttons */
+.ms-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 26px;
+  border-radius: 999px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 15.5px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.35s ease,
+    border-color 0.35s ease,
+    box-shadow 0.35s ease,
+    color 0.35s ease,
+    transform 0.2s ease;
+}
+
+.ms-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.45) 48%,
+    transparent 76%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.65s ease;
+}
+
+.ms-btn:hover::after,
+.ms-btn:focus-visible::after {
+  transform: translateX(130%);
+}
+
+.ms-btn:active {
+  transform: scale(0.98);
+}
+
+.ms-btn-chrome {
+  color: #0b0d12;
+  border: 1px solid #ffffff;
+  background: linear-gradient(180deg, #ffffff 0%, #eaeef5 48%, #d1d7e2 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.ms-btn-chrome:hover,
+.ms-btn-chrome:focus-visible {
+  border-color: #f2f6ff;
+  background: linear-gradient(180deg, #ffffff 0%, #f3f7ff 42%, #dce5f6 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 24px rgba(169, 198, 255, 0.35),
+    0 8px 18px rgba(255, 255, 255, 0.12);
+}
+
+.ms-btn-ghost {
+  color: #ffffff;
+  border: 1px solid rgba(210, 220, 238, 0.44);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.11),
+    rgba(0, 0, 0, 0.45) 46%,
+    rgba(169, 198, 255, 0.08)
+  );
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.ms-btn-ghost:hover,
+.ms-btn-ghost:focus-visible {
+  border-color: rgba(220, 232, 255, 0.8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 20px rgba(169, 198, 255, 0.24);
+}
+
+/* Text-roll pill button with rotating arrow chip */
+.ms-btn-roll {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 9px 9px 26px;
+  border-radius: 999px;
+  background: #0c0d10;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  cursor: pointer;
+  transition: background-color 0.3s ease, transform 0.2s ease;
+}
+
+.ms-btn-roll:hover {
+  background: #1a2130;
+}
+
+.ms-btn-roll:active {
+  transform: scale(0.98);
+}
+
+.ms-btn-roll__label {
+  display: block;
+  height: 24px;
+  overflow: hidden;
+}
+
+.ms-btn-roll__inner {
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.5s var(--ms-ease-standard);
+}
+
+.ms-btn-roll__inner > span {
+  display: block;
+  height: 24px;
+  white-space: nowrap;
+}
+
+.ms-btn-roll:hover .ms-btn-roll__inner,
+.ms-btn-roll:focus-visible .ms-btn-roll__inner {
+  transform: translateY(-50%);
+}
+
+.ms-btn-roll__chip {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0c0d10;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ms-btn-roll__chip svg {
+  transition: transform 0.5s var(--ms-ease-standard);
+}
+
+.ms-btn-roll:hover .ms-btn-roll__chip svg,
+.ms-btn-roll:focus-visible .ms-btn-roll__chip svg {
+  transform: rotate(-45deg);
+}
+
+/* Masked headline lines & fail-safe entrance choreography */
+.ms-headline-line {
+  display: block;
+  overflow: hidden;
+  padding: 0.06em 0.15em 0.14em;
+  margin: -0.06em -0.15em -0.14em;
+}
+
+.ms-appear {
+  animation-duration: 1.05s;
+  animation-fill-mode: both;
+  animation-timing-function: var(--ms-ease-expo);
+  animation-delay: var(--d, 0.08s);
+}
+
+.ms-appear--scale {
+  animation-name: ms-in-scale;
+}
+
+.ms-appear--soft {
+  animation-name: ms-in-soft;
+}
+
+.ms-appear--mask {
+  animation-name: ms-in-mask;
+}
+
+.ms-appear--btn {
+  animation-name: ms-in-btn;
+}
+
+.ms-appear--side {
+  animation-name: ms-in-side;
+}
+
+.ms-appear.is-in {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  clip-path: none;
+  filter: none;
+}
+
+.ms-em-focus {
+  animation: ms-in-em 1.2s var(--ms-ease-expo) 0.72s both;
+}
+
+@keyframes ms-in-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+
+@keyframes ms-in-soft {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes ms-in-mask {
+  from {
+    opacity: 0;
+    transform: translateY(42%);
+  }
+}
+
+@keyframes ms-in-btn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+}
+
+@keyframes ms-in-side {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+}
+
+@keyframes ms-in-em {
+  from {
+    opacity: 0.35;
+    filter: blur(4px);
+  }
+}
+
+/* Scroll-triggered reveal */
+.ms-reveal {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0);
+  transition:
+    opacity 0.75s var(--ms-ease-standard) var(--reveal-delay, 0ms),
+    transform 0.75s var(--ms-ease-expo) var(--reveal-delay, 0ms);
+}
+
+.ms-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Onboarding step entrance */
+.ms-step-enter {
+  animation: ms-step-in 0.42s var(--ms-ease-expo) both;
+}
+
+@keyframes ms-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-appear,
+  .ms-em-focus,
+  .ms-step-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .ms-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .ms-step-line {
+    transform: scaleX(1) !important;
+    transition: none !important;
+  }
+  .ms-marquee-track {
+    animation: none !important;
+  }
+  .ms-btn::after,
+  .ms-btn-roll__inner,
+  .ms-btn-roll__chip svg,
+  .ms-spotlight-card::before {
+    transition: none !important;
+  }
+}

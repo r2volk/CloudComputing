@@ -29,10 +29,14 @@ export function inventoryFromApi(item: InventarioRegistro & { alquiler?: boolean
   };
 }
 
-export function inventoryPayload(item: InventarioRegistro): Record<string, unknown> {
+export function inventoryPayload(
+  item: InventarioRegistro,
+  autoGenerarIdentificadores = false,
+): Record<string, unknown> {
   const { id: _id, categoria: _categoria, pedidoActivo: _pedidoActivo, ...payload } = item;
   return {
     ...payload,
+    autoGenerarIdentificadores,
     alquiler:
       typeof payload.alquiler === 'string'
         ? /^(sí|si|true|1|yes)$/i.test(payload.alquiler.trim())

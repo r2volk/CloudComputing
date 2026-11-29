@@ -58,8 +58,8 @@ interface InventarioPageProps {
   onAgregarEstado: (estado: string) => void;
   onRenombrarEstado: (anterior: string, nuevo: string) => void;
   onEliminarEstado: (estado: string) => void;
-  onAgregarRegistro: (registro: InventarioRegistro) => void;
-  onActualizarRegistro: (registro: InventarioRegistro) => void;
+  onAgregarRegistro: (registro: InventarioRegistro) => Promise<void> | void;
+  onActualizarRegistro: (registro: InventarioRegistro) => Promise<void> | void;
   onEliminarRegistro: (registro: InventarioRegistro) => void;
 }
 
@@ -225,7 +225,7 @@ const ESTADOS_BASE = [
   { id: 'all', label: 'Todos los estados' },
 ] as const;
 
-export type UbicacionFiltro = 'all' | 'almacen-1' | 'almacen-2' | 'almacen-3' | 'taller' | 'alquilado';
+export type UbicacionFiltro = 'all' | 'almacen-1' | 'almacen-2' | 'almacen-3' | 'taller' | 'alquilado' | (string & {});
 
 const UBICACIONES: Array<{
   id: UbicacionFiltro;
@@ -243,7 +243,9 @@ const UBICACIONES: Array<{
 
 /** Convierte el id interno del filtro al valor que guarda la base de datos. */
 export function valorUbicacion(ubicacion: UbicacionFiltro): string {
-  return UBICACIONES.find((item) => item.id === ubicacion)?.value ?? '';
+  if (ubicacion === 'all') return '';
+  const preset = UBICACIONES.find((item) => item.id === ubicacion);
+  return preset?.value ?? String(ubicacion);
 }
 
 
@@ -1086,16 +1088,16 @@ export function InventarioPage({
           setIsInventoryModalOpen(false);
           setEditingRegistro(null);
         }}
-        onCreate={(registro) => {
-          onAgregarRegistro(registro);
+        onCreate={async (registro) => {
+          await onAgregarRegistro(registro);
           onCategoriaChange(registro.categoriaId);
           onEstadoChange('all');
           setSearch('');
           setIsInventoryModalOpen(false);
         }}
         editingRegistro={editingRegistro}
-        onUpdate={(registro) => {
-          onActualizarRegistro(registro);
+        onUpdate={async (registro) => {
+          await onActualizarRegistro(registro);
           onCategoriaChange(registro.categoriaId);
           setEditingRegistro(null);
           setIsInventoryModalOpen(false);

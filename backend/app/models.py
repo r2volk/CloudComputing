@@ -99,8 +99,17 @@ class InventoryAsset(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(80), index=True)
     notes: Mapped[str] = mapped_column(Text, default="")
     custom_specs: Mapped[dict] = mapped_column(JSON, default=dict)
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
 
     category: Mapped[InventoryCategory] = relationship(back_populates="assets")
+
+
+class TenantQuotaLock(Base):
+    """Fila dedicada por empresa para serializar escrituras sensibles a cuotas."""
+
+    __tablename__ = "tenant_quota_locks"
+
+    scope: Mapped[str] = mapped_column(String(32), primary_key=True)
 
 
 class AuditLog(Base):
@@ -116,3 +125,42 @@ class AuditLog(Base):
     detail: Mapped[str] = mapped_column(Text)
     ip_address: Mapped[str] = mapped_column(String(64), default="")
     device: Mapped[str] = mapped_column(String(500), default="")
+
+
+class InventoryWarehouse(TimestampMixin, Base):
+    __tablename__ = "inventory_warehouses"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    code: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(160), unique=True)
+    location_key: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    address: Mapped[str] = mapped_column(String(240), default="")
+    manager: Mapped[str] = mapped_column(String(160), default="")
+    capacity: Mapped[int] = mapped_column(Integer, default=300)
+    status: Mapped[str] = mapped_column(String(40), default="Operativo")
+    region: Mapped[str] = mapped_column(String(80), default="")
+
+
+class TenantAlertState(TimestampMixin, Base):
+    __tablename__ = "tenant_alert_states"
+
+    alert_key: Mapped[str] = mapped_column(String(120), primary_key=True)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    read_by: Mapped[str] = mapped_column(String(80), default="")
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class InventoryValuationEvent(Base):
+    """Registro histórico inmutable de variaciones de stock y valorización."""
+
+    __tablename__ = "inventory_valuation_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True, nullable=False)
+    asset_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    category_id: Mapped[str] = mapped_column(String(80), index=True, nullable=False)
+    location: Mapped[str] = mapped_column(String(255), default="", index=True, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(30), index=True, nullable=False)
+    delta_value: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    delta_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    delta_available: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

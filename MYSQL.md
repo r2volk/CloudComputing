@@ -1,10 +1,10 @@
 # MySQL local y migración de datos
 
-El backend usa MySQL 8.4 mediante PyMySQL, sin instalar MySQL en macOS. El catálogo central y el inventario histórico utilizan MYSQL_DATABASE. Cada empresa nueva utiliza otra base del mismo servidor; su nombre se calcula con un hash y MYSQL_TENANT_PREFIX. El catálogo almacena un identificador de base, sin duplicar la contraseña. La selección sigue dependiendo del JWT firmado. SQLite continúa disponible para desarrollo.
+El backend opera con MySQL 8.4 mediante PyMySQL y SQLAlchemy, manteniendo SQLite como respaldo para desarrollo sin servidor externo. El catálogo central y las empresas aprovisionadas residen en esquemas independientes sobre el mismo servidor MySQL (`MYSQL_DATABASE` para el catálogo central y `<MYSQL_TENANT_PREFIX><hash>` por empresa).
 
 ## Arranque local
 
-La configuración local ya está en `.env` (no versionado), con credenciales aleatorias para MySQL. No cambies estas contraseñas esperando que cambien las de un volumen ya inicializado: Compose solo crea cuentas en la primera inicialización. El archivo `.env.mysql.example` describe los nombres necesarios para una instalación nueva. Conserva SECRET_KEY e INITIAL_ADMIN_* de tu configuración anterior.
+La configuración local se define en `.env` (no versionado). El contenedor Docker de MySQL expone el puerto `3308` en loopback (`127.0.0.1`).
 
 ```bash
 docker compose up -d mysql
@@ -20,48 +20,59 @@ npm ci
 npm run dev
 ```
 
-Panel: http://127.0.0.1:3001. Salud de la API: http://127.0.0.1:8000/health. El puerto MySQL local es 3308, limitado a loopback. El proyecto Compose `inventario-saas` tiene su propia red y volumen `inventario-saas_mysql_data`. Detener con `docker compose stop`; no eliminar el volumen si quieres conservar los datos.
+- Frontend: `http://localhost:3001`
+- API y healthcheck: `http://127.0.0.1:8000/health`
 
-Para preparar el entorno Python en otra computadora: `python3.13 -m venv .venv-mysql`, activarlo e instalar `pip install -r requirements-dev.txt`.
+## Tablas y migraciones aditivas
 
-## Copia segura desde SQLite
+Al arrancar en entorno de desarrollo o al conectar con una base de empresa existente (`ensure_tenant_warehouse_table()`):
+- El catálogo central ejecuta `migrate_catalog()`, creando tablas nuevas (`saas_contact_inquiries`, etc.) y agregando columnas aditivas faltantes sin alterar datos existentes.
+- Cada base de empresa crea de forma segura `inventory_warehouses`, `tenant_alert_states`, `tenant_quota_locks`, `inventory_valuation_events` y la columna `inventory_assets.version` si aún no existen.
 
-Se ejecutó una copia de `backend/inventario.db` al catálogo MySQL local. No se eliminaron ni sobrescribieron bases SQLite. No había empresas SQLite registradas en ese catálogo al copiarlo. Las imágenes permanecen en sus carpetas originales.
+## Migración desde SQLite a MySQL
 
-La herramienta también copia bases SQLite de empresas registradas, conservando IDs, hashes de contraseñas, roles, inventario, auditoría, planes y revisiones de suscripción. Exige un destino completamente vacío, crea tablas, copia por orden de dependencias y verifica conteos. Se probó una copia con dos empresas, datos de inventario y verificaciones SHA-256 de los archivos origen.
-
-Para otra migración, detener escrituras y hacer respaldo primero. Configurar un catálogo MySQL NUEVO y un MYSQL_TENANT_PREFIX nuevo y ejecutar antes de iniciar la API:
+Para migrar un catálogo SQLite y sus empresas a un destino MySQL vacío:
 
 ```bash
 python -m backend.scripts.migrate_mysql --source /ruta/a/catalogo.sqlite
 ```
 
-Si el destino contiene datos, se rechaza. Si falla a mitad de proceso, se conservan los datos origen y pueden quedar bases nuevas parciales en destino: inspeccionarlas y elegir otro destino vacío para reintentar. La herramienta no borra ni limpia automáticamente bases. No es una herramienta de sincronización entre dos instalaciones activas.
+La herramienta exige destino vacío, conserva IDs, hashes, roles, inventario, almacenes, auditoría y revisiones de suscripción, y valida conteos al finalizar.
 
-## Pruebas
+## Pruebas automatizadas en SQLite y MySQL aislado
 
 ```bash
-python -m pytest tests/test_saas.py -q
-python -m backend.scripts.test_mysql
+# Suite completa en SQLite temporal aislado
+.venv-mysql/bin/python -m pytest tests/test_saas.py -v
+
+# Compilación y verificación de tipos del frontend
 npm --prefix frontend run build
 ```
 
-El primer comando comprueba SQLite; el segundo crea bases MySQL de prueba con un prefijo aleatorio, separado del catálogo real, y ejecuta las mismas pruebas más la migración. No elimina automáticamente esas bases, para evitar operaciones destructivas. Los bloqueos transaccionales por empresa en MySQL serializan comprobación y escritura de cuotas.
+Para ejecutar la suite completa contra MySQL aislado sin tocar `inventario_catalog` ni las empresas reales (`pacifico`, `andina`, `nexus`), configura `TEST_MYSQL_URL` y `MYSQL_TENANT_PREFIX` apuntando a un catálogo temporal bajo `invtenant_` y elimínalo al concluir.
 
-## Servidor MySQL externo
+Las pruebas end-to-end con navegador real (Playwright + Chromium) en `tests/e2e_qa_phase531.py`, `tests/e2e_qa_phase532.py`, `tests/e2e_qa_phase533.py`, `tests/e2e_qa_phase534.py`, `tests/e2e_qa_phase535.py` y `tests/e2e_qa_phase536.py` (integridad catálogo-empresa `Plan → Company → Tenant`, techo físico duro global en `pool_budget.py`, cero retención de conexiones al verificar contraseñas, rutas CSV/upload en worker threads sin bloquear el event loop y revalidación in-flight tras bloqueo) provisionan bases temporales aisladas `invtenant_e2e*`, verifican flujos completos en UI y limpian las bases temporales en el bloque `finally`.
 
-Configurar MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD y MYSQL_TENANT_PREFIX. Alternativamente DATABASE_URL_OVERRIDE acepta una URL SQLAlchemy `mysql+pymysql` con `charset=utf8mb4`; tiene prioridad sobre las variables anteriores. Para TLS puedes añadir los parámetros de conexión `ssl_ca`, `ssl_cert` y `ssl_key` en la URL, según los requisitos del servidor. No publicar esa URL ni el archivo .env.
+## Configuración recomendada de conexiones para Azure App Service B1 + MySQL B1ms
 
-La cuenta de aplicación necesita permisos sobre el catálogo y permiso para crear y usar las bases dentro del prefijo reservado a esta aplicación. El script `docker/mysql/init.sh` configura esos permisos exclusivamente en el contenedor local. En un servidor externo, el administrador debe concederlos; no se requiere ni se utiliza la cuenta root para ejecutar FastAPI. MYSQL_ROOT_PASSWORD se usa solo para inicialización/administración de Docker. Deben conservarse también SECRET_KEY, CORS_ORIGINS, UPLOAD_DIRECTORY y las demás variables propias de la aplicación.
+| Variable de entorno | Valor recomendado (piloto inicial) | Propósito |
+| --- | ---: | --- |
+| Proceso backend (`uvicorn --workers`) | `1` | Evitar multiplicar pools por worker sobre B1/B1ms |
+| `MYSQL_CATALOG_POOL_SIZE` | `4` | Pool base del catálogo central en reposo |
+| `MYSQL_CATALOG_MAX_OVERFLOW` | `8` | Ráfaga controlada del catálogo (máx. 12) |
+| `MYSQL_TENANT_POOL_SIZE` | `2` | Pool base por empresa activa en reposo |
+| `MYSQL_TENANT_MAX_OVERFLOW` | `16` | Ráfaga por empresa ante picos SPA (máx. 18; retorna a 2 en reposo) |
+| `MYSQL_POOL_TIMEOUT` | `25` | Espera máxima (segundos) para absorber picos de 15 pestañas SPA sin abortos |
+| `MYSQL_POOL_RECYCLE` | `1800` | Reciclado de conexiones inactivas (segundos) |
+| `MYSQL_GLOBAL_CONNECTION_BUDGET` | `120` | Techo global del proceso (`6` empresas en ráfaga plena simultánea; deja >50 libres sobre ~171 de B1ms) |
+| `MYSQL_TENANT_IDLE_TTL_SECONDS` | `600` | Expulsión segura de pools inactivos sin transacciones activas ni conexiones prestadas |
 
-Para regresar a SQLite en desarrollo, quitar DATABASE_URL_OVERRIDE y dejar MYSQL_PASSWORD vacío; SQLITE_PATH y TENANT_DIRECTORY vuelven a determinar las rutas. Cada catálogo conserva sus propias empresas: no cambiar de motor sin copiar el catálogo correspondiente.
+### Resultado de calibración empírica (15 pestañas SPA reales sobre 14,999 activos)
+- **`4+2` (catálogo) / `2+3` (empresa) / `10s`**: tras eliminar dobles checkouts en `dependencies.py` y `platform.py`, superó carga multiempresa de 6 tenants y hasta 8 pestañas SPA simultáneas, pero en 15 pestañas SPA falló con **`97` HTTP `500`** (`readers_200: 2/10`, `56.76s`).
+- **`4+6` / `2+12` / `15s` (budget `96`)**: redujo fallos a **`19` HTTP `500`** (`readers_200: 8/10`, `25.42s`; 2 escritores agotaron los `15s` a los `19.99s` y `20.51s`).
+- **`4+8` / `2+16` / `25s` (budget `120`)**: mantiene exactamente **`4 + 2×N`** conexiones en reposo (**10 conexiones** para 3 empresas), pico teórico de 3 empresas bajo carga `12 + 3×18 = 66` (< 40% del límite por defecto **171** de Azure B1ms) y absorbe picos de 15 pestañas SPA sin errores. Para cargas menores por empresa puede reducirse `MYSQL_TENANT_MAX_OVERFLOW` y `MYSQL_POOL_TIMEOUT` por variable de entorno sin tocar código.
 
-## Resultado verificado
-
-- MySQL: 10 pruebas aprobadas.
-- SQLite: 9 aprobadas; la prueba exclusiva de migración a MySQL se omite.
-- React/TypeScript: compilación de producción aprobada.
-- CRUD de inventario, PDF, CSV, permisos, aislamiento, cuotas, suspensión y migración comprobados.
-- Backend y frontend responden localmente; `/health` comprueba una consulta SQL real.
-
-Las dependencias emiten avisos de deprecación de AnyIO y python-jose; no fueron fallos de las pruebas.
+### Comprobaciones obligatorias antes del despliegue en Azure
+1. Verificar el parámetro `max_connections` efectivo de la instancia Azure Database for MySQL Flexible Server B1ms elegida y confirmar reserva libre para administración y monitoreo.
+2. Medir con carga multiempresa en el par B1 + B1ms las métricas de conexiones abiertas (`Threads_connected` / `SHOW PROCESSLIST`), latencia p95/p99, ausencia de errores HTTP 500 o timeouts de `QueuePool`, uso de CPU y créditos de ráfaga de B1ms.
+3. Ajustar `MYSQL_TENANT_POOL_SIZE` / `MYSQL_GLOBAL_CONNECTION_BUDGET` o escalar nivel si el número de empresas simultáneas activas supera el presupuesto configurado.

@@ -1,229 +1,81 @@
-# Gestión de Inventario SAAS
+# Gestión de Inventario SaaS
 
-Sistema administrativo independiente para la gestión de inventario, organizado en los siguientes módulos:
+Plataforma SaaS multiempresa para la gestión de inventario, almacenes, movimientos y reportes operativos y ejecutivos.
 
-- **Login** (autenticación con JWT + cookies HttpOnly)
-- **Dashboard** (indicadores, distribución y actividad reciente)
-- **Inventario** (categorías, estados, CRUD de activos, fotos y escaneo QR)
-- **Reportes** (PDF de inventario y de movimientos)
-- **Movimientos** (auditoría con filtros, exportación CSV/PDF)
-- **Configuración** (usuarios, roles y módulos habilitados)
+## Arquitectura general
 
-El proyecto es autónomo: tiene su propio backend FastAPI, su propia base de datos
-(SQLite por defecto) y su propio frontend Vite + React + Tailwind.
+- **Backend:** FastAPI (`backend/app/main.py`) con autenticación JWT en cookies `HttpOnly` (`SameSite=Strict`), aislamiento de base de datos por empresa (`database-per-tenant`) y catálogo central en `backend/app/platform.py`.
+- **Frontend:** React + Vite + TypeScript + Tailwind CSS v4 (`frontend/`).
+- **Motor de base de datos:** SQLite por defecto en desarrollo (`SQLITE_PATH`) o MySQL 8.4 multiempresa (consulta [MYSQL.md](MYSQL.md)).
 
 ---
 
-## Estructura
+## Planes comerciales vigentes
 
-```
-Gestion de inventario SAAS/
-├─ backend/
-│  ├─ app/
-│  │  ├─ api/            # auth, admin (dashboard, inventario, movimientos, reportes, usuarios)
-│  │  ├─ core/           # configuración, base de datos, seguridad, rate limit, auditoría
-│  │  ├─ main.py         # aplicación FastAPI
-│  │  ├─ models.py       # AdminUser, InventoryCategory, InventoryState, InventoryAsset, AuditLog
-│  │  ├─ reports.py      # generador de PDFs sin dependencias externas
-│  │  ├─ schemas.py      # contratos Pydantic
-│  │  └─ seed_data.py    # datos iniciales y demo
-│  ├─ scripts/seed.py    # carga inicial / demo
-│  └─ uploads/           # fotos de inventario
-├─ frontend/
-│  └─ src/
-│     ├─ components/     # layout, login, dashboard, modales, UI
-│     ├─ config/         # navegación y configuración del panel
-│     ├─ lib/            # cliente API, estados, mapeos
-│     └─ pages/          # Dashboard, Inventario, Movimientos, Reportes, Configuración
-├─ .env.example
-└─ requirements.txt
-```
+| Plan | Precio mensual | Usuarios | Productos | Almacenes | Alcance principal |
+| --- | --- | ---: | ---: | ---: | --- |
+| **Básico** | $29 USD/mes | 3 | 500 | 1 | Inventario, movimientos en tiempo real y exportación CSV. |
+| **Profesional** | $59 USD/mes | 10 | 2,000 | 3 | Estadísticas operativas, comparativa multi-almacén y exportación PDF. |
+| **Empresarial** | $200 USD/mes | 50 | 15,000 | 10 | Suite `/empresa` con analítica histórica, alertas, importación CSV masiva y reportes ejecutivos. |
+
+Los precios, cuotas y beneficios se administran desde el catálogo central (`/api/v1/saas/plans`) y se sincronizan dinámicamente en landing, registro, onboarding y paneles de cliente.
 
 ---
 
-## Requisitos
+## Funcionalidades principales
 
-- Python 3.11+ (probado con 3.12)
-- Node.js 20+ y npm
-- No hace falta instalar MySQL: por defecto se usa SQLite.
+- **Portal público y onboarding (`/`, `/planes`, `/soporte`, `/crear-cuenta`):** comparativa dinámica de planes, contratación con pago simulado (sin cargos reales), aprovisionamiento automático de base aislada y canal de contacto persistente (`POST /api/v1/saas/contact`) con protección contra bots y abuso.
+- **Consola del propietario SaaS (`/admin`):** métricas MRR/ARR con reconstrucción histórica mediante revisiones (marcando meses cerrados con registros legados sin importe como no disponibles en lugar de usar tarifas vigentes), gestión de empresas, planes, suscripciones, consultas de contacto recibidas (`GET/PATCH /api/v1/saas/contact-inquiries`), auditoría y ajustes globales.
+- **Panel Básico y Profesional (`/app`):** dashboard, inventario paginado con generación autoritativa de SKU/QR, reutilización y limpieza segura de fotografías ante reintentos/cancelación, aislamiento de estado al cambiar de empresa, almacenes persistentes (`inventory_warehouses`), movimientos, reportes CSV/PDF (según plan), trabajadores por módulos y suscripción.
+- **Suite Empresarial (`/empresa`):** 10 secciones ejecutivas con analítica histórica basada en eventos inmutables (`inventory_valuation_events`) y conciliación explícita de activos legados sin evento de apertura, alertas con persistencia de lectura (`tenant_alert_states`), importación masiva atómica CSV, reportes ejecutivos PDF/CSV y seguridad por empresa.
 
 ---
 
-## Puesta en marcha
+## Puesta en marcha local
 
 ### 1. Backend
 
-```powershell
-cd "Gestion de inventario SAAS"
-
-# Crear y activar entorno virtual
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# Instalar dependencias
-pip install -r requirements.txt
-
-# Crear el archivo de entorno (ya existe una copia de desarrollo)
-Copy-Item .env.example .env
-
-# (Opcional) cargar datos de demostración
-python -m backend.scripts.seed --demo
-
-# Arrancar la API
+```bash
+python3.13 -m venv .venv-mysql
+source .venv-mysql/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env
 python -m uvicorn backend.app.main:app --reload --port 8000
 ```
 
-La API queda en `http://127.0.0.1:8000` y la documentación interactiva en
-`http://127.0.0.1:8000/docs`.
-
-> Al arrancar, el backend crea las tablas automáticamente y, si la base está
-> vacía, crea las categorías, los estados y la cuenta administradora inicial.
+La API escucha en `http://127.0.0.1:8000` (healthcheck en `/health`).
 
 ### 2. Frontend
 
-En otra terminal:
-
-```powershell
-cd "Gestion de inventario SAAS\frontend"
-npm install
+```bash
+cd frontend
+npm ci
+npm run build
 npm run dev
 ```
 
-Abre `http://localhost:3001`.
-
-### Credenciales iniciales
-
-```
-Email:    admin@inventario.com
-Usuario:  admin
-Password: Admin12345
-```
-
-Cámbialas en **Configuración** o mediante las variables `INITIAL_ADMIN_*`
-antes del primer arranque.
-
-También puedes restablecer una contraseña desde la terminal:
-
-```powershell
-python -m backend.scripts.set_admin_password --usuario admin --password "NuevaClave2026"
-```
+El frontend de desarrollo escucha en `http://localhost:3001`.
 
 ---
 
-## Datos de demostración
+## Seguridad e integridad
 
-El seed normal crea solo lo indispensable (categorías, estados y cuenta admin):
+- Aislamiento estricto por empresa derivado exclusivamente de claims JWT firmados.
+- Neutralización de inyección de fórmulas (`=`, `+`, `-`, `@`, `\t`, `\r`) en todas las exportaciones CSV.
+- Control de tasa por IP y correo en login y en formulario de contacto público (`saas_contact_inquiries`).
+- Validaciones en servidor traducidas a español y preservación de formularios ante conflictos.
 
-```powershell
-python -m backend.scripts.seed
+---
+
+## Pruebas automatizadas
+
+```bash
+.venv-mysql/bin/python -m pytest tests/test_saas.py -v
+npm --prefix frontend run build
 ```
 
-Para cargar 15 equipos de ejemplo en distintas categorías, estados y ubicaciones:
+Consulta [SAAS.md](SAAS.md) y [MYSQL.md](MYSQL.md) para los detalles de multiempresa, migraciones y verificación en MySQL aislado.
 
-```powershell
-python -m backend.scripts.seed --demo
-```
+## Despliegue y continuidad
 
-El seed es idempotente: no duplica registros si ya existen.
-
----
-
-## Base de datos
-
-Por defecto se usa SQLite en `backend/inventario.db`.
-
-Para MySQL, define la cadena completa en `.env`:
-
-```env
-DATABASE_URL_OVERRIDE="mysql+pymysql://usuario:clave@127.0.0.1:3306/inventario?charset=utf8mb4"
-```
-
-Para PostgreSQL:
-
-```env
-DATABASE_URL_OVERRIDE="postgresql+psycopg2://usuario:clave@127.0.0.1:5432/inventario"
-```
-
-> Con PostgreSQL instala también `psycopg2-binary`.
-
----
-
-## Endpoints principales
-
-| Método | Ruta | Descripción |
-| --- | --- | --- |
-| POST | `/api/v1/auth/login` | Inicio de sesión |
-| POST | `/api/v1/auth/refresh` | Renovación de tokens |
-| POST | `/api/v1/auth/logout` | Cierre de sesión |
-| GET | `/api/v1/auth/me` | Sesión actual |
-| GET | `/api/v1/dashboard` | Indicadores del dashboard |
-| GET/POST | `/api/v1/usuarios` | Listado / alta de usuarios |
-| PATCH/DELETE | `/api/v1/usuarios/{id}` | Edición / baja de usuarios |
-| GET/POST | `/api/v1/inventario` | Listado paginado / alta de activos |
-| PUT/DELETE | `/api/v1/inventario/{id}` | Edición / baja de activos |
-| GET | `/api/v1/inventario/por-qr` | Búsqueda por código QR |
-| GET/POST | `/api/v1/inventario/categorias` | Categorías |
-| GET/POST | `/api/v1/inventario/estados` | Estados |
-| PATCH/DELETE | `/api/v1/inventario/estados/{nombre}` | Renombrar / eliminar estados |
-| POST | `/api/v1/inventario/fotos` | Subida de foto |
-| GET | `/api/v1/movimientos` | Auditoría paginada |
-| GET | `/api/v1/movimientos/export` | Exportación CSV/PDF |
-| GET | `/api/v1/reportes/inventario/pdf` | Reporte PDF de inventario |
-| GET | `/api/v1/reportes/movimientos/pdf` | Reporte PDF de movimientos |
-
-La autorización se valida con el módulo habilitado en cada cuenta. Los
-superadministradores tienen acceso a todos los módulos.
-
----
-
-## Roles y módulos
-
-| Rol | Módulos por defecto |
-| --- | --- |
-| Administrador | Dashboard, Inventario, Movimientos, Reportes, Configuración |
-| Operador | Dashboard, Inventario, Movimientos, Reportes |
-| Consulta | Dashboard, Reportes |
-
-Los módulos se pueden ajustar individualmente desde **Configuración**.
-
----
-
-## Personalización rápida
-
-- **Nombre del panel:** `frontend/.env` → `VITE_ADMIN_NAME`.
-- **Colores y tipografía:** `frontend/src/index.css` (bloque `@theme`).
-- **Identidad visual:** edita `frontend/src/components/BrandLogo.tsx`.
-- **Módulos del menú:** `frontend/src/config/navigation.ts`.
-- **Categorías base:** `backend/app/seed_data.py`.
-- **Estados base:** `backend/app/seed_data.py` (`INVENTORY_STATES`).
-
----
-
-## Producción
-
-```powershell
-cd frontend
-npm run build
-```
-
-El resultado queda en `frontend/dist`. Configura el servidor web para servir ese
-directorio y redirigir `/api` y `/uploads` al backend.
-
-Antes de publicar:
-
-1. Cambia `SECRET_KEY` por un valor aleatorio de al menos 32 caracteres.
-2. Cambia la contraseña de la cuenta inicial.
-3. Define `ENVIRONMENT=production` para ocultar `/docs`.
-4. Configura `CORS_ORIGINS` con tu dominio real.
-5. Si usas HTTPS detrás de un proxy, activa `TRUST_FORWARDED_FOR=true`.
-6. No subas `.env` ni `backend/inventario.db` al repositorio.
-
----
-
-## Notas de seguridad
-
-- Los tokens se guardan en cookies `HttpOnly` y `SameSite=Strict`.
-- El login tiene límite de intentos por cuenta e IP.
-- Cada cambio de inventario o usuario genera un registro de auditoría con IP y dispositivo.
-- Las fotos se validan por tipo MIME y tamaño máximo (`MAX_UPLOAD_MB`).
-- La retención de auditoría se controla con `AUDIT_RETENTION_DAYS`.
+La configuración observada del App Service, el paquete y el procedimiento de publicación y reversión están en [DEPLOY_AZURE.md](DEPLOY_AZURE.md). El estado de la actualización se registra en [Informe-Fase-7.md](Informe-Fase-7.md).

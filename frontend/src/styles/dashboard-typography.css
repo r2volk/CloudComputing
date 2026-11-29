@@ -1,0 +1,45 @@
+/* Balanced readability bump for micro/small dashboard text without inflating
+   headings, KPI numbers, badges, or breaking multi-column layouts. */
+
+.ms-dashboard-scale .text-\[10px\] {
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.ms-dashboard-scale .text-\[11px\] {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.ms-dashboard-scale .text-xs {
+  font-size: 0.84375rem;
+  line-height: 1.45;
+}
+
+.ms-dashboard-scale .text-\[13px\] {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.ms-dashboard-scale .text-sm {
+  font-size: 0.9375rem;
+  line-height: 1.48;
+}
+
+.ms-dashboard-scale input:not([type='checkbox']):not([type='radio']),
+.ms-dashboard-scale select,
+.ms-dashboard-scale textarea {
+  font-size: 0.9rem;
+}
+
+@media (min-width: 640px) {
+  .ms-dashboard-scale .sm\:text-xs {
+    font-size: 0.84375rem;
+    line-height: 1.45;
+  }
+
+  .ms-dashboard-scale .sm\:text-sm {
+    font-size: 0.9375rem;
+    line-height: 1.48;
+  }
+}

@@ -83,6 +83,16 @@ class SlidingWindowLimiter:
 settings = get_settings()
 account_login_limiter = SlidingWindowLimiter(settings.login_account_max_attempts, settings.login_attempt_window_seconds)
 ip_login_limiter = SlidingWindowLimiter(settings.login_ip_max_attempts, settings.login_attempt_window_seconds)
+contact_ip_limiter = SlidingWindowLimiter(5, 300)
+contact_email_limiter = SlidingWindowLimiter(3, 300)
+
+
+def contact_client_ip(request: Request) -> str:
+    """Identificador IP para limitar abuso en el canal de contacto público."""
+    resolved = login_client_ip(request)
+    if resolved:
+        return resolved
+    return (request.client.host if request.client else None) or "local"
 
 
 def login_client_ip(request: Request) -> str | None:

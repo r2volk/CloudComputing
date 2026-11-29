@@ -15,7 +15,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "GestiÃ³n de Inventario API"
+    app_name: str = "Gestión de Inventario API"
     environment: str = "development"
     api_v1_prefix: str = "/api/v1"
     secret_key: str = Field(
@@ -38,6 +38,16 @@ class Settings(BaseSettings):
     mysql_database: str = "inventario"
     mysql_user: str = "inventario"
     mysql_password: str = ""
+    mysql_catalog_pool_size: int = Field(default=4, ge=1)
+    mysql_catalog_max_overflow: int = Field(default=8, ge=0)
+    mysql_tenant_pool_size: int = Field(default=2, ge=1)
+    mysql_tenant_max_overflow: int = Field(default=16, ge=0)
+    mysql_pool_timeout: int = Field(default=25, ge=1)
+    mysql_pool_recycle: int = Field(default=1800, ge=60)
+    mysql_global_connection_budget: int = Field(default=120, ge=10)
+    mysql_tenant_idle_ttl_seconds: int = Field(default=600, ge=10)
+    mysql_ssl_ca: str | None = None
+    mysql_ssl_mode: str | None = None
 
     cors_origins: str = (
         "http://localhost:3001,http://127.0.0.1:3001,http://localhost:5173,http://127.0.0.1:5173"
@@ -54,10 +64,22 @@ class Settings(BaseSettings):
     audit_retention_days: int = 730
     auth_cookie_domain: str | None = None
 
-    # Cuenta inicial creada automÃ¡ticamente cuando la base de datos estÃ¡ vacÃ­a.
+    # Respaldos y continuidad operativa (Fase 6 / 6.1)
+    backup_directory: str = "backend/backups"
+    backup_encryption_key: str | None = None
+    backup_encryption_key_file: str | None = None
+    backup_maintenance_ttl_seconds: int = Field(default=180, ge=15, le=3600)
+    backup_drain_timeout_seconds: float = Field(default=15.0, ge=1.0, le=120.0)
+    backup_retention_count: int = Field(default=48, ge=1, le=365)
+    backup_retention_days: int = Field(default=30, ge=1, le=3650)
+    backup_rto_target_minutes: int = Field(default=15, ge=1, le=1440)
+    backup_rpo_target_minutes: int = Field(default=60, ge=1, le=1440)
+    mysql_docker_container: str | None = None
+
+    # Cuenta inicial creada automáticamente cuando la base de datos está vacía.
     initial_admin_email: str = "admin@inventario.com"
     initial_admin_username: str = "admin"
-    initial_admin_password: str | None = "Admin12345"
+    initial_admin_password: str | None = None
     initial_admin_name: str = "Administrador del sistema"
 
     @property

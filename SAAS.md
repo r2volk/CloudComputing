@@ -1,61 +1,50 @@
-> Actualización: el sistema también aprovisiona empresas en MySQL. Consulta MYSQL.md para la configuración, migración y verificaciones actuales. Las notas históricas de bloqueo de dependencias que siguen ya fueron resueltas.
+# Implementación multiempresa (SaaS)
 
-# Implementación multiempresa
+> Para la configuración y operación sobre MySQL 8.4 local o externo, consulta [MYSQL.md](MYSQL.md).
 
 ## Arquitectura y conservación de datos
 
-Se usa una base de datos de inventario por empresa. El catálogo central usa la conexión original y agrega únicamente tablas `saas_*` mediante `migrate_catalog()`. No se modifican ni se borran las tablas originales. La operación es idempotente y se ejecuta al iniciar. No se ha ejecutado contra una base existente durante esta implementación.
+Cada empresa cliente utiliza una base de datos aislada e independiente (`tenant_engine`), mientras que el catálogo central (`PlatformSession`) mantiene las tablas `saas_*` mediante migración aditiva e idempotente (`migrate_catalog()`).
 
-El inventario original sigue accesible al propietario mediante «Abrir inventario original». No se mueve automáticamente a una empresa ni se le aplican cuotas; es un espacio de compatibilidad que debe asignarse explícitamente si se quiere convertirlo en empresa comercial. Los superadministradores originales conservan acceso como propietarios.
+Las tablas operativas principales por empresa son:
+- `admin_users`, `inventory_categories`, `inventory_states`, `inventory_assets`, `audit_logs`.
+- `inventory_warehouses`: catálogo persistente de almacenes y sedes por empresa.
+- `tenant_alert_states`: estado de lectura/resolución de alertas por empresa.
+- `tenant_quota_locks`: fila transaccional de serialización para altas, importaciones, almacenes, usuarios y cambios de plan.
+- `inventory_valuation_events`: libro mayor inmutable de variaciones de stock, disponibilidad y valorización para evitar reconstrucciones retroactivas de meses pasados.
 
-Las nuevas bases se crean en `TENANT_DIRECTORY` (por defecto `backend/tenants`), con categorías y estados iniciales independientes. No se copia el inventario de otras empresas. Los usuarios, SKU, QR, categorías y estados pueden repetirse entre empresas porque las bases son diferentes. El catálogo guarda la URL de cada base; SQLAlchemy permite una futura conexión PostgreSQL, pero el aprovisionamiento automático actual crea SQLite. La conversión de cada base a PostgreSQL requiere un procedimiento posterior de copia y validación, además del driver.
+En el catálogo central se incluyen además:
+- `saas_plans`, `saas_companies`, `saas_subscription_revisions`, `saas_security_events`, `saas_platform_settings`.
+- `saas_contact_inquiries`: almacenamiento persistente de solicitudes comerciales enviadas desde `/soporte`, consultables únicamente por el propietario SaaS.
 
-La empresa solo se selecciona en el login por `codigo/usuario` y después desde el JWT firmado. Cabeceras y parámetros no cambian la empresa. Las fotos están en `UPLOAD_DIRECTORY/<empresa>/inventory`, se sirven con autenticación y se resuelven dentro de la carpeta de la empresa. Las cookies ahora usan path `/` para autenticar las imágenes. Al actualizar desde una sesión antigua, conviene cerrar sesión y volver a entrar.
+## Aislamiento y seguridad
 
-## Planes y suscripciones
+- La selección de empresa ocurre únicamente en `/api/v1/auth/login` mediante `codigo/usuario` y en las peticiones posteriores mediante el claim `tenant` del JWT firmado en cookies `HttpOnly` (`path=/`).
+- Las fotografías de inventario se almacenan bajo `UPLOAD_DIRECTORY/<empresa>/inventory` y solo se sirven tras validar autenticación y pertenencia al tenant.
+- Todas las exportaciones CSV neutralizan celdas potencialmente interpretables como fórmulas de hoja de cálculo (`=`, `+`, `-`, `@`, `\t`, `\r`).
 
-Básico: 3 usuarios, 100 productos, 1 ubicación. Profesional: 10, 1000, 3. Empresarial: 50, 10000, 10.
+## Planes comerciales y cuotas autoritativas
 
-Los límites cuentan todos los usuarios (incluidos los desactivados), todos los activos (incluidos los vendidos) y las ubicaciones distintas no vacías de los activos. Taller y Alquilado también cuentan como ubicaciones: el modelo actual no tiene un catálogo independiente de almacenes. El límite se comprueba al guardar; las transacciones SQLite se serializan para evitar carreras de altas concurrentes. Al bajar un plan no se borra información: se impiden nuevas altas por encima del límite. El panel muestra consumo y límites y se actualiza cada 15 segundos.
+| Plan | Precio mensual | Usuarios | Productos | Almacenes |
+| --- | ---: | ---: | ---: | ---: |
+| **Básico** | $29 USD | 3 | 500 | 1 |
+| **Profesional** | $59 USD | 10 | 2,000 | 3 |
+| **Empresarial** | $200 USD | 50 | 15,000 | 10 |
 
-Las suscripciones tienen inicio, vencimiento, ciclo mensual/anual y estado; el vencimiento se calcula por mes/año calendario. No se renuevan ni cobran automáticamente. Una empresa suspendida, cancelada, aún no iniciada o vencida pierde acceso a sus endpoints. Se conserva un historial de cambios de suscripción en `saas_subscription_revisions`, consultable por el propietario en `/api/v1/saas/companies/{codigo}/subscriptions`.
-
-## Ejecución
-
-Recomendado: Python 3.12; Node compatible con las versiones del lockfile. Antes de actualizar una instalación real, detener las escrituras y respaldar la base original y uploads.
-
-Desde la raíz del proyecto:
-
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-dev.txt
-# Configurar .env a partir de .env.example si aún no existe.
-# Configurar SECRET_KEY e INITIAL_ADMIN_* sin publicarlos.
-python -m uvicorn backend.app.main:app --reload --port 8000
-```
-
-En otra terminal:
-
-```bash
-cd frontend
-npm ci
-# Crear frontend/.env desde el ejemplo si aún no existe.
-npm run dev
-```
-
-Iniciar sesión con el usuario propietario original (sin prefijo). Crear dos empresas en el panel SaaS, asignarles planes y administradores. Cerrar sesión y entrar como `codigo/usuario` con la contraseña definida al crear la empresa. Crear el mismo SKU en las dos empresas y comprobar que los registros y reportes son independientes. Para administrar usuarios locales, usar Configuración.
+- Las cuotas se verifican transaccionalmente en el servidor (`enforce_limits` en `backend/app/core/tenancy.py` y `_validate_tenant_fits_plan` compartido por autoservicio, consola del propietario y edición de límites de planes en `backend/app/platform.py`). Toda mutación entre catálogo y empresas respeta un orden estricto de bloqueos (`Plan` → `Company` → `tenant_quota_locks` ordenados por identificador de empresa) y las escrituras sensibles revalidan plan, capacidades y permisos del actor después de obtener el bloqueo (`revalidate_in_flight_authorization`).
+- Las consultas de lectura (`GET`) operan sin bloqueos exclusivos bajo InnoDB MVCC; únicamente las escrituras sensibles a cuotas, correlativos, fotografías, estado de alertas o reducciones de plan adquieren el bloqueo transaccional por fila en `tenant_quota_locks` (mantenido hasta el `commit`/`rollback` efectivo de DBAPI), mientras que los endpoints bloqueantes de subida/importación masiva CSV operan en worker threads síncronos sin bloquear el event loop ni retener conexiones durante el hashing/verificación de contraseñas. Toda actualización de inventario exige obligatoriamente `version` (`InventoryUpdate`, rechazando omisiones con `422` y conflictos con `409`).
+- El dimensionamiento de conexiones MySQL es configurable por entorno (`MYSQL_CATALOG_POOL_SIZE`, `MYSQL_TENANT_POOL_SIZE`, `MYSQL_GLOBAL_CONNECTION_BUDGET`, `MYSQL_TENANT_IDLE_TTL_SECONDS`, etc.) con techo físico duro por proceso (`GlobalMySQLConnectionBudget` con reserva para catálogo y HTTP `503` acotado ante saturación real) y expulsión segura LRU/TTL únicamente sobre motores inactivos sin transacciones ni conexiones activas.
+- Al descender de plan se valida que el consumo real actual de usuarios, productos y almacenes quepa en el plan destino (devolviendo HTTP `409` en caso contrario).
+- Las renovaciones y cambios de plan registran `SubscriptionRevision` inmutables (con pagos simulados mediante `card_sim`, `transfer_sim` o `order_sim`), permitiendo reconstruir el MRR histórico desde el momento en que existen registros con `amount_usd`.
+- **Alcance sobre registros legados:** si existen revisiones legadas de meses cerrados sin importe (`amount_usd IS NULL`) o activos migrados sin evento de apertura (`InventoryValuationEvent`), el sistema **no** sustituye tarifas actuales para meses pasados (marca el mes como dato histórico no disponible/incompleto) y concilia el saldo inicial de activos legados desde su fecha de creación señalando explícitamente que variaciones previas a la adopción del libro mayor no son reconstruibles.
+- La asignación de SKU y código QR es autoritativa en el servidor (`GET /api/v1/inventario/siguiente-identificador` y `POST /api/v1/inventario`), con reintentos seguros ante concurrencia y paginación.
+- La subida de fotografías reutiliza la imagen cargada al reintentar tras un error de validación/conflicto y elimina archivos temporales no referenciados al cancelar (`DELETE /api/v1/inventario/fotos`), sin borrar fotos asociadas a productos guardados.
 
 ## Verificación
 
 ```bash
-source .venv/bin/activate
-python -m pytest tests/test_saas.py -q
+.venv-mysql/bin/python -m pytest tests/test_saas.py -v
 npm --prefix frontend run build
 ```
 
-Las pruebas usan rutas temporales para catálogo, bases y fotos. Cubren IDs ajenos, SKU repetidos entre empresas, cabeceras manipuladas, permisos, escalada a propietario, cuotas, fotos privadas, suspensión, vencimiento y migración repetida.
-
-Estado de esta sesión: sintaxis Python y revisión de espacios verificadas. La ejecución de pruebas está bloqueada en colección porque no está instalado FastAPI; el build está bloqueado porque falta TypeScript. La red no resuelve PyPI/npm y las dependencias necesarias no están en caché. No se debe interpretar esta implementación como verificada funcionalmente hasta ejecutar ambos comandos con las dependencias instaladas.
-
-Pendientes: verificar ejecución real; automatizar aprovisionamiento PostgreSQL; decidir cómo asignar el inventario histórico a una empresa; modelar almacenes como entidad independiente si se necesitan altas/bajas de almacenes vacíos; desplegar y configurar persistencia y copias de seguridad. No se hizo despliegue ni push.
+Las pruebas unitarias e de integración cubren aislamiento cruzado, cuotas máximas y descensos bloqueados, aprovisionamiento público con rollback, sincronización de catálogo, analítica histórica inmutable, neutralización CSV, formulario de contacto y seguridad de roles.

@@ -1,0 +1,62 @@
+/* Shadcn UI Kit inspired dark charcoal/zinc theme tokens scoped strictly to the SaaS Owner Dashboard. */
+
+.owner-shadcn-theme {
+  --owner-canvas: #111216;
+  --owner-sidebar: #16181d;
+  --owner-card: #181a20;
+  --owner-muted: #20232b;
+  --owner-popover: #1b1e26;
+  --owner-border: #2a2e37;
+  --owner-border-strong: #363b47;
+  --owner-fg: #f4f5f7;
+  --owner-fg-secondary: #c4c8d4;
+  --owner-fg-muted: #949aa8;
+  --owner-primary: #3b82f6;
+  --owner-violet: #8b5cf6;
+  --owner-emerald: #10b981;
+  --owner-amber: #f59e0b;
+  --owner-rose: #f43f5e;
+
+  color-scheme: dark;
+  background-color: var(--owner-canvas);
+  color: var(--owner-fg);
+  font-family: var(--font-sans, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif);
+}
+
+.owner-shadcn-theme select option {
+  background-color: #181a20;
+  color: #f4f5f7;
+}
+
+.owner-shadcn-theme ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.owner-shadcn-theme ::-webkit-scrollbar-track {
+  background: #14161b;
+}
+
+.owner-shadcn-theme ::-webkit-scrollbar-thumb {
+  background: #2f3440;
+  border-radius: 9999px;
+}
+
+.owner-shadcn-theme ::-webkit-scrollbar-thumb:hover {
+  background: #42495a;
+}
+
+@keyframes ownerFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.owner-view-enter {
+  animation: ownerFadeSlide 0.22s ease-out;
+}

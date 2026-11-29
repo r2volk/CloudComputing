@@ -1,6 +1,8 @@
-import { useEffect } from 'react';
+import { useRef } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface ModalProps {
   isOpen: boolean;
@@ -13,6 +15,8 @@ interface ModalProps {
   headerClass?: string;
   /** Ancho máximo u otras clases del panel. */
   panelClass?: string;
+  /** Activa el tema oscuro obsidiana para el panel cliente SaaS. */
+  dark?: boolean;
   children: ReactNode;
 }
 
@@ -25,49 +29,58 @@ export function Modal({
   icon,
   headerClass = 'bg-brand',
   panelClass = 'max-w-lg',
+  dark = false,
   children,
 }: ModalProps) {
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isOpen, onClose]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(isOpen, panelRef, onClose);
 
   if (!isOpen) return null;
 
-  return (
+  const dialog = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby={labelledBy}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-0 backdrop-blur-xs animate-in fade-in duration-150 sm:p-4"
+      className={`fixed inset-0 z-[70] flex items-center justify-center p-0 animate-in fade-in duration-150 sm:p-4 ${
+        dark ? 'bg-black/65 backdrop-blur-sm' : 'bg-slate-900/60 backdrop-blur-xs'
+      }`}
       onClick={onClose}
     >
       <div
-        className={`safe-bottom flex h-dvh max-h-dvh w-full flex-col overflow-hidden border border-slate-200 bg-white shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:rounded-2xl ${panelClass}`}
+        ref={panelRef}
+        tabIndex={-1}
+        className={`safe-bottom flex h-dvh max-h-dvh w-full flex-col overflow-hidden shadow-2xl focus:outline-none sm:h-auto sm:max-h-[92dvh] ${
+          dark
+            ? 'ms-client-dark-modal border border-[#323744] bg-[#1B1E26] text-[#F4F5F7] sm:rounded-xl'
+            : 'border border-slate-200 bg-white sm:rounded-2xl'
+        } ${panelClass}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className={`flex min-h-16 items-center justify-between px-4 pb-3 pt-[calc(.75rem+env(safe-area-inset-top,0px))] text-white sm:px-6 sm:pb-4 sm:pt-[calc(1rem+env(safe-area-inset-top,0px))] ${headerClass}`}>
+        <div
+          className={`flex min-h-16 shrink-0 items-center justify-between px-4 pb-3 pt-[calc(.75rem+env(safe-area-inset-top,0px))] text-white sm:px-6 sm:pb-4 sm:pt-[calc(1rem+env(safe-area-inset-top,0px))] ${
+            dark ? 'border-b border-[#2A2E37] bg-[#16181D]' : headerClass
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-white/20 text-white flex items-center justify-center font-bold">
+            <div
+              className={`flex h-9 w-9 items-center justify-center rounded-lg font-bold ${
+                dark
+                  ? 'border border-[#2E333E] bg-[#20232B] text-blue-300'
+                  : 'bg-white/20 text-white'
+              }`}
+            >
               {icon}
             </div>
             <div>
-              <h3 id={labelledBy} className="text-base font-bold text-white tracking-tight">
+              <h3 id={labelledBy} className="text-base font-semibold tracking-tight text-white">
                 {title}
               </h3>
-              {subtitle && <p className="text-[11px] text-white/80">{subtitle}</p>}
+              {subtitle && (
+                <p className={`text-xs ${dark ? 'text-[#949AA8]' : 'text-white/80'}`}>
+                  {subtitle}
+                </p>
+              )}
             </div>
           </div>
           <button
@@ -84,4 +97,6 @@ export function Modal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 }

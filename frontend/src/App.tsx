@@ -1,11 +1,11 @@
-import { SaasPage } from '@/pages/SaasPage';
-import { useCallback, useEffect, useState } from 'react';
-import { AdminLayout } from '@/components/layout/AdminLayout';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LoginScreen } from '@/components/login/LoginScreen';
 import { useToast } from '@/context/ToastContext';
-import { CATEGORIAS_BASE_TOTAL } from '@/data/inventario';
 import { useAuth } from '@/hooks/useAuth';
-import { apiRequest } from '@/lib/api';
+import type { LoginCredentials } from '@/hooks/useAuth';
+import { parsePrivateSection, usePathname } from '@/hooks/usePathname';
+import { apiRequest, isAbortError } from '@/lib/api';
+import { resolveDashboardRoute } from '@/lib/authRouting';
 import { asegurarEstadosInventario } from '@/lib/inventoryStates';
 import {
   categoryPayload,
@@ -13,14 +13,20 @@ import {
   inventoryPayload,
 } from '@/lib/operationsApi';
 import type { InventoryStateApi, PaginatedApi } from '@/lib/operationsApi';
-import { ConfiguracionPage } from '@/pages/ConfiguracionPage';
-import { DashboardPage } from '@/pages/DashboardPage';
-import { InventarioPage, valorUbicacion } from '@/pages/InventarioPage';
+import { ClientDashboardPage, parseClientSection } from '@/pages/ClientDashboardPage';
+import { CreateAccountPage } from '@/pages/CreateAccountPage';
+import {
+  EnterpriseDashboardPage,
+  parseEnterpriseSection,
+} from '@/pages/EnterpriseDashboardPage';
+import { valorUbicacion } from '@/pages/InventarioPage';
 import type { UbicacionFiltro } from '@/pages/InventarioPage';
-import { MovimientosPage } from '@/pages/MovimientosPage';
-import { ReportesPage } from '@/pages/ReportesPage';
+import { LandingPage } from '@/pages/LandingPage';
+import { OwnerDashboardPage } from '@/pages/OwnerDashboardPage';
+import { PricingPage } from '@/pages/PricingPage';
+import { ProductPage } from '@/pages/ProductPage';
+import { SupportContactPage } from '@/pages/SupportContactPage';
 import type {
-  AdminSection,
   DashboardResumen,
   InventarioCategoria,
   InventarioRegistro,
@@ -36,11 +42,34 @@ interface InventoryLocationCount {
 }
 
 export default function App() {
-  const { isAuthenticated, session, authenticate, logout } = useAuth();
+  const { isAuthenticated, session, authenticate, logout, updateSession } = useAuth();
+  const { pathname, search, navigate } = usePathname();
   const { notify } = useToast();
 
-  const [showOwner, setShowOwner] = useState(true);
-  const [activeNav, setActiveNav] = useState<AdminSection>('dashboard');
+  const routeSection = parsePrivateSection(pathname);
+  const isLandingRoute = pathname === '/';
+  const isProductRoute = pathname === '/producto';
+  const isPricingRoute = pathname === '/planes';
+  const isSupportRoute =
+    pathname === '/soporte' ||
+    pathname === '/contacto' ||
+    pathname === '/faq' ||
+    pathname === '/preguntas';
+  const isLoginRoute = pathname === '/login';
+  const isRegisterRoute = pathname === '/crear-cuenta' || pathname === '/register';
+  const isPrivateRoute =
+    pathname === '/app' ||
+    pathname.startsWith('/app/') ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/') ||
+    pathname === '/empresa' ||
+    pathname.startsWith('/empresa/') ||
+    pathname === '/saas' ||
+    pathname === '/almacenes' ||
+    pathname === '/trabajadores' ||
+    pathname === '/suscripcion' ||
+    routeSection !== null;
+
   const [inventoryState, setInventoryState] = useState<string>('all');
   const [inventario, setInventario] = useState<InventarioRegistro[]>([]);
   const [estadosInventario, setEstadosInventario] = useState<string[]>([]);
@@ -53,12 +82,54 @@ export default function App() {
   const [inventoryTotal, setInventoryTotal] = useState(0);
   const [inventoryLocationCounts, setInventoryLocationCounts] = useState<InventoryLocationCount[]>([]);
 
+  const inventoryFiltersRef = useRef({
+    page: inventoryPage,
+    category: inventoryCategory,
+    location: inventoryLocation,
+    state: inventoryState,
+  });
+  inventoryFiltersRef.current = {
+    page: inventoryPage,
+    category: inventoryCategory,
+    location: inventoryLocation,
+    state: inventoryState,
+  };
+  const dashboardLoadedRef = useRef(false);
+  const requestEpochRef = useRef(0);
+  const sessionScopeKey = isAuthenticated
+    ? `${session.owner ? 'owner' : session.companyId || 'tenant'}:${session.id}`
+    : 'anonymous';
+  const prevSessionScopeRef = useRef(sessionScopeKey);
+
+  const resetTenantOperationalState = useCallback(() => {
+    requestEpochRef.current += 1;
+    dashboardLoadedRef.current = false;
+    inventoryFiltersRef.current = {
+      page: 1,
+      category: 'all',
+      location: 'all',
+      state: 'all',
+    };
+    setInventoryState('all');
+    setInventario([]);
+    setEstadosInventario([]);
+    setInventarioCategorias([]);
+    setDashboard(null);
+    setInventoryCategory('all');
+    setInventoryPage(1);
+    setInventoryLocation('all');
+    setInventoryPages(1);
+    setInventoryTotal(0);
+    setInventoryLocationCounts([]);
+  }, []);
+
   const refreshInventory = useCallback(async (
-    page = inventoryPage,
-    categoryId = inventoryCategory,
-    location = inventoryLocation,
-    state = inventoryState,
+    page = inventoryFiltersRef.current.page,
+    categoryId = inventoryFiltersRef.current.category,
+    location = inventoryFiltersRef.current.location,
+    state = inventoryFiltersRef.current.state,
   ) => {
+    const epoch = requestEpochRef.current;
     const categoryQuery = categoryId === 'all' ? '' : `&category_id=${encodeURIComponent(categoryId)}`;
     const locationQuery = location === 'all'
       ? ''
@@ -78,6 +149,7 @@ export default function App() {
         `/inventario/resumen-ubicaciones?${`${categoryQuery}${stateQuery}`.replace(/^&/, '')}`,
       ),
     ]);
+    if (epoch !== requestEpochRef.current) return;
     setInventario(assets.items.map(inventoryFromApi));
     setInventoryLocationCounts(locationCounts);
     setInventoryPage(assets.page);
@@ -85,37 +157,165 @@ export default function App() {
     setInventoryTotal(assets.total);
     setInventarioCategorias(categories.filter((category) => category.id.startsWith('custom-')));
     setEstadosInventario(asegurarEstadosInventario(states.map((state) => state.nombre)).filter((state) => state !== 'Taller'));
-  }, [inventoryCategory, inventoryLocation, inventoryPage, inventoryState]);
-
-  const refreshDashboard = useCallback(async () => {
-    setDashboard(await apiRequest<DashboardResumen>('/dashboard'));
   }, []);
 
+  const refreshDashboard = useCallback(async () => {
+    const epoch = requestEpochRef.current;
+    const nextDashboard = await apiRequest<DashboardResumen>('/dashboard');
+    if (epoch !== requestEpochRef.current) return;
+    dashboardLoadedRef.current = true;
+    setDashboard(nextDashboard);
+  }, []);
+
+  const runBackgroundTask = useCallback((promise: Promise<unknown>, fallbackMessage: string) => {
+    void promise.catch((error) => {
+      if (isAbortError(error)) return;
+      notify(error instanceof Error ? error.message : fallbackMessage);
+    });
+  }, [notify]);
+
+  const isEnterpriseRoute = pathname === '/empresa' || pathname.startsWith('/empresa/');
+
   useEffect(() => {
-    if (!isAuthenticated || session.modulos.length === 0) return;
+    if (isPrivateRoute && !isAuthenticated) {
+      navigate('/login', { replace: true });
+      return;
+    }
+    if (isAuthenticated && isPrivateRoute && !session.owner && session.planId) {
+      if (session.planId === 'enterprise' && !isEnterpriseRoute) {
+        navigate('/empresa', { replace: true });
+        return;
+      }
+      if (session.planId !== 'enterprise' && isEnterpriseRoute) {
+        navigate('/app', { replace: true });
+        return;
+      }
+    }
+    if (
+      !isLandingRoute &&
+      !isProductRoute &&
+      !isPricingRoute &&
+      !isSupportRoute &&
+      !isLoginRoute &&
+      !isRegisterRoute &&
+      !isPrivateRoute
+    ) {
+      navigate('/', { replace: true });
+    }
+  }, [
+    isAuthenticated,
+    isEnterpriseRoute,
+    isLandingRoute,
+    isLoginRoute,
+    isPricingRoute,
+    isPrivateRoute,
+    isProductRoute,
+    isRegisterRoute,
+    isSupportRoute,
+    navigate,
+    session.owner,
+    session.planId,
+  ]);
+
+  const sessionModulesKey = session.modulos.join(',');
+
+  useEffect(() => {
+    if (prevSessionScopeRef.current !== sessionScopeKey) {
+      prevSessionScopeRef.current = sessionScopeKey;
+      resetTenantOperationalState();
+    }
+  }, [resetTenantOperationalState, sessionScopeKey]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !isPrivateRoute || session.owner || !sessionModulesKey) return;
     const tasks: Promise<unknown>[] = [];
-    if (activeNav === 'dashboard') tasks.push(refreshDashboard());
-    if (activeNav === 'inventario') tasks.push(refreshInventory());
+    const sessionModules = sessionModulesKey.split(',');
+    const isAdmin = session.rol === 'Administrador' || session.superAdmin;
+    if (isEnterpriseRoute) {
+      const entSection = parseEnterpriseSection(pathname);
+      const canDash = isAdmin || sessionModules.includes('dashboard');
+      const canInv = isAdmin || sessionModules.includes('inventario') || sessionModules.includes('reportes');
+      if (
+        canDash &&
+        (entSection === 'ejecutivo' ||
+          entSection === 'almacenes' ||
+          entSection === 'reportes' ||
+          entSection === 'analitica' ||
+          entSection === 'alertas' ||
+          entSection === 'suscripcion' ||
+          !dashboardLoadedRef.current)
+      ) {
+        tasks.push(refreshDashboard());
+      }
+      if (canInv && (entSection === 'inventario' || entSection === 'almacenes')) {
+        tasks.push(refreshInventory(1, 'all', 'all', 'all'));
+      }
+    } else {
+      const clientSection = parseClientSection(pathname);
+      const canDash = isAdmin || sessionModules.includes('dashboard');
+      const canInv = isAdmin || sessionModules.includes('inventario') || sessionModules.includes('reportes');
+      if (
+        canDash &&
+        (clientSection === 'dashboard' ||
+          clientSection === 'almacenes' ||
+          clientSection === 'reportes' ||
+          clientSection === 'suscripcion' ||
+          !dashboardLoadedRef.current)
+      ) {
+        tasks.push(refreshDashboard());
+      }
+      if (canInv && (clientSection === 'inventario' || clientSection === 'almacenes')) {
+        tasks.push(refreshInventory());
+      }
+    }
+    if (tasks.length === 0) return;
+    const effectEpoch = requestEpochRef.current;
     void Promise.allSettled(tasks).then((results) => {
-      const failed = results.find((result) => result.status === 'rejected');
+      if (effectEpoch !== requestEpochRef.current) return;
+      const failed = results.find(
+        (result) => result.status === 'rejected' && !isAbortError(result.reason),
+      );
       if (failed?.status === 'rejected') {
         notify(failed.reason instanceof Error ? failed.reason.message : 'No se pudieron cargar los datos operativos.');
       }
     });
-  }, [activeNav, isAuthenticated, notify, refreshDashboard, refreshInventory, session.modulos]);
+  }, [
+    isAuthenticated,
+    isEnterpriseRoute,
+    isPrivateRoute,
+    notify,
+    pathname,
+    refreshDashboard,
+    refreshInventory,
+    session.owner,
+    session.rol,
+    session.superAdmin,
+    sessionModulesKey,
+    sessionScopeKey,
+  ]);
 
-  const navegar = (section: AdminSection) => {
-    if (session.modulos.includes(section)) setActiveNav(section);
+  const handleAuthenticate = async (credentials: LoginCredentials) => {
+    resetTenantOperationalState();
+    const result = await authenticate(credentials);
+    if (result.ok && result.user) {
+      navigate(resolveDashboardRoute(result.user), { replace: true });
+    }
+    return result;
   };
 
-  useEffect(() => {
-    if (!isAuthenticated || session.modulos.includes(activeNav)) return;
-    setActiveNav((session.modulos[0] as AdminSection | undefined) ?? 'dashboard');
-  }, [activeNav, isAuthenticated, session.modulos]);
+  const handleContinueSession = () => {
+    navigate(resolveDashboardRoute(session));
+  };
+
+  const handleSwitchAccount = () => {
+    resetTenantOperationalState();
+    logout();
+  };
 
   const handleLogout = () => {
+    resetTenantOperationalState();
     logout();
-    setActiveNav('dashboard');
+    navigate('/', { replace: true });
   };
 
   const persistInventoryPhoto = async (registro: InventarioRegistro): Promise<InventarioRegistro> => {
@@ -132,14 +332,17 @@ export default function App() {
       registro = await persistInventoryPhoto(registro);
       const saved = await apiRequest<InventarioRegistro>('/inventario', {
         method: 'POST',
-        body: JSON.stringify(inventoryPayload(registro)),
+        body: JSON.stringify(inventoryPayload(registro, true)),
       });
-      setInventario((current) => [inventoryFromApi(saved), ...current]);
-      await refreshDashboard().catch(() => undefined);
+      await Promise.all([
+        refreshInventory().catch(() => undefined),
+        refreshDashboard().catch(() => undefined),
+      ]);
       notify(`Producto ${saved.sku} agregado al inventario.`);
     } catch (error) {
       notify(error instanceof Error ? error.message : 'No se pudo agregar el producto.');
       await refreshInventory().catch(() => undefined);
+      throw error;
     }
   };
 
@@ -156,14 +359,17 @@ export default function App() {
     } catch (error) {
       notify(error instanceof Error ? error.message : 'No se pudo actualizar el producto.');
       await refreshInventory().catch(() => undefined);
+      throw error;
     }
   };
 
   const eliminarRegistroInventario = async (registro: InventarioRegistro) => {
     try {
       await apiRequest<void>(`/inventario/${registro.id}`, { method: 'DELETE' });
-      setInventario((current) => current.filter((item) => item.id !== registro.id));
-      await refreshDashboard().catch(() => undefined);
+      await Promise.all([
+        refreshInventory().catch(() => undefined),
+        refreshDashboard().catch(() => undefined),
+      ]);
       notify(`Producto ${registro.sku} eliminado.`);
     } catch (error) {
       notify(error instanceof Error ? error.message : 'No se pudo eliminar el producto.');
@@ -222,76 +428,200 @@ export default function App() {
     }
   };
 
-  if (!isAuthenticated) {
-    return <LoginScreen onAuthenticate={authenticate} />;
+  if (isLandingRoute) {
+    return <LandingPage isAuthenticated={isAuthenticated} onNavigate={navigate} />;
   }
 
-  if (session.owner && showOwner) return <><button className="p-3" onClick={() => setShowOwner(false)}>Abrir inventario original</button><SaasPage owner onLogout={handleLogout} /></>;
+  if (isProductRoute) {
+    return <ProductPage isAuthenticated={isAuthenticated} onNavigate={navigate} />;
+  }
 
-  const renderPage = () => {
-    switch (activeNav) {
-      case 'dashboard':
-        return <DashboardPage resumen={dashboard} onNavigate={navegar} />;
-      case 'inventario':
-        return (
-          <InventarioPage
-            estadoActivo={inventoryState}
-            onEstadoChange={(state) => {
-              setInventoryState(state);
-              setInventoryPage(1);
-              void refreshInventory(1, inventoryCategory, inventoryLocation, state);
-            }}
-            registrosInventario={inventario}
-            conteoUbicaciones={inventoryLocationCounts}
-            categoriaActiva={inventoryCategory}
-            ubicacionActiva={inventoryLocation}
-            pagina={inventoryPage}
-            paginas={inventoryPages}
-            totalRegistros={inventoryTotal}
-            onCategoriaChange={(categoryId) => {
-              setInventoryCategory(categoryId);
-              setInventoryPage(1);
-              void refreshInventory(1, categoryId, inventoryLocation);
-            }}
-            onUbicacionChange={(location) => {
-              setInventoryLocation(location);
-              setInventoryPage(1);
-              void refreshInventory(1, inventoryCategory, location, inventoryState);
-            }}
-            onPaginaChange={(page) => void refreshInventory(page, inventoryCategory, inventoryLocation, inventoryState)}
-            onRefresh={() => void refreshInventory(inventoryPage, inventoryCategory, inventoryLocation, inventoryState)}
-            estadosInventario={estadosInventario}
-            categoriasPersonalizadas={inventarioCategorias}
-            onAgregarCategoria={(categoria) => void agregarCategoriaInventario(categoria)}
-            onEliminarCategoria={(categoriaId) => void eliminarCategoriaInventario(categoriaId)}
-            onAgregarEstado={(estado) => void agregarEstadoInventario(estado)}
-            onRenombrarEstado={(anterior, nuevo) => void renombrarEstadoInventario(anterior, nuevo)}
-            onEliminarEstado={(estado) => void eliminarEstadoInventario(estado)}
-            onAgregarRegistro={(registro) => void agregarRegistroInventario(registro)}
-            onActualizarRegistro={(registro) => void actualizarRegistroInventario(registro)}
-            onEliminarRegistro={(registro) => void eliminarRegistroInventario(registro)}
-          />
-        );
-      case 'movimientos':
-        return <MovimientosPage />;
-      case 'reportes':
-        return <ReportesPage />;
-      case 'configuracion':
-        return <ConfiguracionPage currentUserId={session.id} />;
-    }
-  };
+  if (isPricingRoute) {
+    return <PricingPage isAuthenticated={isAuthenticated} onNavigate={navigate} />;
+  }
+
+  if (isSupportRoute) {
+    return <SupportContactPage isAuthenticated={isAuthenticated} onNavigate={navigate} />;
+  }
+
+  if (isRegisterRoute) {
+    return (
+      <CreateAccountPage
+        search={search}
+        isAuthenticated={isAuthenticated}
+        session={session}
+        onAuthenticate={handleAuthenticate}
+        onNavigate={navigate}
+      />
+    );
+  }
+
+  if (isLoginRoute) {
+    return (
+      <LoginScreen
+        isAuthenticated={isAuthenticated}
+        session={session}
+        onAuthenticate={handleAuthenticate}
+        onContinueSession={handleContinueSession}
+        onSwitchAccount={handleSwitchAccount}
+        onGoHome={() => navigate('/')}
+        onGoRegister={() => navigate('/crear-cuenta')}
+      />
+    );
+  }
+
+  if (!isPrivateRoute || !isAuthenticated) {
+    return null;
+  }
+
+  if (session.owner) {
+    return (
+      <OwnerDashboardPage
+        key={sessionScopeKey}
+        session={session}
+        pathname={pathname}
+        onNavigate={navigate}
+        onLogout={handleLogout}
+        onSessionUpdated={updateSession}
+      />
+    );
+  }
+
+  if (!isEnterpriseRoute) {
+    return (
+      <ClientDashboardPage
+        key={sessionScopeKey}
+        session={session}
+        pathname={pathname}
+        search={search}
+        onNavigate={navigate}
+        onLogout={handleLogout}
+        onSessionUpdated={updateSession}
+        onRefreshDashboard={() => runBackgroundTask(refreshDashboard(), 'No se pudo actualizar el resumen.')}
+        resumen={dashboard}
+        estadoActivo={inventoryState}
+        onEstadoChange={(state) => {
+          setInventoryState(state);
+          setInventoryPage(1);
+          runBackgroundTask(
+            refreshInventory(1, inventoryCategory, inventoryLocation, state),
+            'No se pudo filtrar el inventario.',
+          );
+        }}
+        registrosInventario={inventario}
+        conteoUbicaciones={inventoryLocationCounts}
+        categoriaActiva={inventoryCategory}
+        ubicacionActiva={inventoryLocation}
+        pagina={inventoryPage}
+        paginas={inventoryPages}
+        totalRegistros={inventoryTotal}
+        onCategoriaChange={(categoryId) => {
+          setInventoryCategory(categoryId);
+          setInventoryPage(1);
+          runBackgroundTask(
+            refreshInventory(1, categoryId, inventoryLocation, inventoryState),
+            'No se pudo filtrar por categoría.',
+          );
+        }}
+        onUbicacionChange={(location) => {
+          setInventoryLocation(location);
+          setInventoryPage(1);
+          runBackgroundTask(
+            refreshInventory(1, inventoryCategory, location, inventoryState),
+            'No se pudo filtrar por ubicación.',
+          );
+        }}
+        onPaginaChange={(page) =>
+          runBackgroundTask(
+            refreshInventory(page, inventoryCategory, inventoryLocation, inventoryState),
+            'No se pudo cargar la página solicitada.',
+          )
+        }
+        onRefreshInventory={() =>
+          runBackgroundTask(
+            refreshInventory(inventoryPage, inventoryCategory, inventoryLocation, inventoryState),
+            'No se pudo actualizar el inventario.',
+          )
+        }
+        estadosInventario={estadosInventario}
+        categoriasPersonalizadas={inventarioCategorias}
+        onAgregarCategoria={(categoria) => void agregarCategoriaInventario(categoria)}
+        onEliminarCategoria={(categoriaId) => void eliminarCategoriaInventario(categoriaId)}
+        onAgregarEstado={(estado) => void agregarEstadoInventario(estado)}
+        onRenombrarEstado={(anterior, nuevo) => void renombrarEstadoInventario(anterior, nuevo)}
+        onEliminarEstado={(estado) => void eliminarEstadoInventario(estado)}
+        onAgregarRegistro={agregarRegistroInventario}
+        onActualizarRegistro={actualizarRegistroInventario}
+        onEliminarRegistro={(registro) => void eliminarRegistroInventario(registro)}
+      />
+    );
+  }
 
   return (
-    <AdminLayout
-      activeNav={activeNav}
-      onNavigate={navegar}
-      onLogout={handleLogout}
+    <EnterpriseDashboardPage
+      key={sessionScopeKey}
       session={session}
-      inventarioCategorias={CATEGORIAS_BASE_TOTAL + inventarioCategorias.length}
-    >
-      {session.owner && <button onClick={() => setShowOwner(true)}>Administrar plataforma SaaS</button>}
-      <SaasPage />
-      {renderPage()}
-    </AdminLayout>
+      pathname={pathname}
+      search={search}
+      onNavigate={navigate}
+      onLogout={handleLogout}
+      onSessionUpdated={updateSession}
+      onRefreshDashboard={() => runBackgroundTask(refreshDashboard(), 'No se pudo actualizar el resumen.')}
+      resumen={dashboard}
+      estadoActivo={inventoryState}
+      onEstadoChange={(state) => {
+        setInventoryState(state);
+        setInventoryPage(1);
+        runBackgroundTask(
+          refreshInventory(1, inventoryCategory, inventoryLocation, state),
+          'No se pudo filtrar el inventario.',
+        );
+      }}
+      registrosInventario={inventario}
+      conteoUbicaciones={inventoryLocationCounts}
+      categoriaActiva={inventoryCategory}
+      ubicacionActiva={inventoryLocation}
+      pagina={inventoryPage}
+      paginas={inventoryPages}
+      totalRegistros={inventoryTotal}
+      onCategoriaChange={(categoryId) => {
+        setInventoryCategory(categoryId);
+        setInventoryPage(1);
+        runBackgroundTask(
+          refreshInventory(1, categoryId, inventoryLocation, inventoryState),
+          'No se pudo filtrar por categoría.',
+        );
+      }}
+      onUbicacionChange={(location) => {
+        setInventoryLocation(location);
+        setInventoryPage(1);
+        runBackgroundTask(
+          refreshInventory(1, inventoryCategory, location, inventoryState),
+          'No se pudo filtrar por ubicación.',
+        );
+      }}
+      onPaginaChange={(page) =>
+        runBackgroundTask(
+          refreshInventory(page, inventoryCategory, inventoryLocation, inventoryState),
+          'No se pudo cargar la página solicitada.',
+        )
+      }
+      onRefreshInventory={() =>
+        runBackgroundTask(
+          refreshInventory(inventoryPage, inventoryCategory, inventoryLocation, inventoryState),
+          'No se pudo actualizar el inventario.',
+        )
+      }
+      estadosInventario={estadosInventario}
+      categoriasPersonalizadas={inventarioCategorias}
+      onAgregarCategoria={(categoria) => void agregarCategoriaInventario(categoria)}
+      onEliminarCategoria={(categoriaId) => void eliminarCategoriaInventario(categoriaId)}
+      onAgregarEstado={(estado) => void agregarEstadoInventario(estado)}
+      onRenombrarEstado={(anterior, nuevo) => void renombrarEstadoInventario(anterior, nuevo)}
+      onEliminarEstado={(estado) => void eliminarEstadoInventario(estado)}
+      onAgregarRegistro={agregarRegistroInventario}
+      onActualizarRegistro={actualizarRegistroInventario}
+      onEliminarRegistro={(registro) => void eliminarRegistroInventario(registro)}
+    />
   );
 }

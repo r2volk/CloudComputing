@@ -17,9 +17,56 @@ export class ApiError extends Error {
   }
 }
 
-type RefreshResult = { token: string } | { error: 'unauthenticated' | 'network' };
+type RefreshResult = { token: string } | { error: 'unauthenticated' | 'network' | 'aborted' };
 
 let refreshPromise: Promise<RefreshResult> | null = null;
+let sessionAbortController = new AbortController();
+let sessionEpoch = 0;
+
+/** Cancela todas las peticiones en vuelo pertenecientes a la sesión anterior. */
+export function abortSessionRequests(): void {
+  sessionEpoch += 1;
+  refreshPromise = null;
+  sessionAbortController.abort(createAbortError());
+  sessionAbortController = new AbortController();
+}
+
+export function isAbortError(error: unknown): boolean {
+  if (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof Error && error.name === 'AbortError')
+  ) {
+    return true;
+  }
+  const message =
+    typeof error === 'string'
+      ? error
+      : error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+        ? error.message
+        : '';
+  const normalized = message.toLowerCase();
+  return normalized.includes('signal is aborted') || normalized.includes('aborterror') || normalized.includes('cancelada por cambio de sesión');
+}
+
+function createAbortError(): DOMException {
+  return new DOMException('La petición fue cancelada por cambio de sesión.', 'AbortError');
+}
+
+function combineSignals(sessionSignal: AbortSignal, externalSignal?: AbortSignal | null): AbortSignal {
+  if (!externalSignal) return sessionSignal;
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([sessionSignal, externalSignal]);
+  }
+  const merged = new AbortController();
+  const forward = () => merged.abort();
+  if (sessionSignal.aborted || externalSignal.aborted) {
+    merged.abort();
+  } else {
+    sessionSignal.addEventListener('abort', forward, { once: true });
+    externalSignal.addEventListener('abort', forward, { once: true });
+  }
+  return merged.signal;
+}
 
 function readTokenWithStorage(key: string): { token: string; storage: Storage } | null {
   const local = window.localStorage.getItem(key);
@@ -44,8 +91,9 @@ function dispatchUnauthorized() {
  * Renueva el access token usando el refresh token guardado.
  * Varias peticiones que reciban 401 a la vez comparten la misma renovación.
  */
-async function refreshAccessToken(): Promise<RefreshResult> {
+async function refreshAccessToken(epoch: number): Promise<RefreshResult> {
   if (refreshPromise) return refreshPromise;
+  const signal = sessionAbortController.signal;
 
   refreshPromise = (async (): Promise<RefreshResult> => {
     try {
@@ -54,7 +102,11 @@ async function refreshAccessToken(): Promise<RefreshResult> {
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({}),
+        signal,
       });
+      if (epoch !== sessionEpoch || signal.aborted) {
+        return { error: 'aborted' };
+      }
       if (!response.ok) {
         clearAuthTokens();
         return { error: 'unauthenticated' };
@@ -64,13 +116,19 @@ async function refreshAccessToken(): Promise<RefreshResult> {
         accessToken?: string;
         refreshToken?: string;
       };
+      if (epoch !== sessionEpoch || signal.aborted) {
+        return { error: 'aborted' };
+      }
       if (!payload.accessToken) {
         clearAuthTokens();
         return { error: 'unauthenticated' };
       }
 
       return { token: payload.accessToken };
-    } catch {
+    } catch (error) {
+      if (epoch !== sessionEpoch || isAbortError(error)) {
+        return { error: 'aborted' };
+      }
       // Error de red: no se cierra la sesión; la siguiente petición reintenta.
       return { error: 'network' };
     } finally {
@@ -93,15 +151,26 @@ export async function apiDownload(path: string, filename: string, init: RequestI
 async function download(path: string, filename: string, init: RequestInit, canRefresh: boolean): Promise<void> {
   if (!ADMIN_CONFIG.apiUrl) throw new Error('VITE_API_URL no está configurada.');
 
+  const epoch = sessionEpoch;
+  const signal = combineSignals(sessionAbortController.signal, init.signal);
   const token = readTokenWithStorage(AUTH_TOKEN_STORAGE_KEY)?.token ?? null;
   const headers = new Headers(init.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const response = await fetch(`${ADMIN_CONFIG.apiUrl}${path}`, { ...init, headers, credentials: 'include' });
+  const response = await fetch(`${ADMIN_CONFIG.apiUrl}${path}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+    signal,
+  });
+  if (epoch !== sessionEpoch) throw createAbortError();
 
   if (response.status === 401) {
     if (canRefresh) {
-      const refreshed = await refreshAccessToken();
+      const refreshed = await refreshAccessToken(epoch);
+      if (epoch !== sessionEpoch || ('error' in refreshed && refreshed.error === 'aborted')) {
+        throw createAbortError();
+      }
       if ('token' in refreshed) return download(path, filename, init, false);
       if (refreshed.error === 'unauthenticated') dispatchUnauthorized();
     } else {
@@ -120,6 +189,7 @@ async function download(path: string, filename: string, init: RequestInit, canRe
   }
 
   const blob = await response.blob();
+  if (epoch !== sessionEpoch) throw createAbortError();
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -133,16 +203,27 @@ async function download(path: string, filename: string, init: RequestInit, canRe
 async function request<T>(path: string, init: RequestInit, canRefresh: boolean): Promise<T> {
   if (!ADMIN_CONFIG.apiUrl) throw new Error('VITE_API_URL no está configurada.');
 
+  const epoch = sessionEpoch;
+  const signal = combineSignals(sessionAbortController.signal, init.signal);
   const token = readTokenWithStorage(AUTH_TOKEN_STORAGE_KEY)?.token ?? null;
   const headers = new Headers(init.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
 
-  const response = await fetch(`${ADMIN_CONFIG.apiUrl}${path}`, { ...init, headers, credentials: 'include' });
+  const response = await fetch(`${ADMIN_CONFIG.apiUrl}${path}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+    signal,
+  });
+  if (epoch !== sessionEpoch) throw createAbortError();
 
   if (response.status === 401) {
     if (canRefresh) {
-      const refreshed = await refreshAccessToken();
+      const refreshed = await refreshAccessToken(epoch);
+      if (epoch !== sessionEpoch || ('error' in refreshed && refreshed.error === 'aborted')) {
+        throw createAbortError();
+      }
       if ('token' in refreshed) return request<T>(path, init, false);
       if (refreshed.error === 'unauthenticated') dispatchUnauthorized();
       // Si falló la red, se conserva la sesión y se informa el 401 original.
@@ -167,5 +248,7 @@ async function request<T>(path: string, init: RequestInit, canRefresh: boolean):
     throw new ApiError(message, response.status);
   }
   if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  const data = (await response.json()) as T;
+  if (epoch !== sessionEpoch) throw createAbortError();
+  return data;
 }

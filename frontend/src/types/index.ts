@@ -36,7 +36,7 @@ export interface InventarioCategoria {
   camposPersonalizados?: InventarioCampoPersonalizado[];
 }
 
-export type InventarioUbicacion = 'Almacén 1' | 'Almacén 2' | 'Almacén 3' | 'Taller' | 'Alquilado';
+export type InventarioUbicacion = string;
 
 /** Registro individual de un activo. Los campos opcionales dependen de su categoría. */
 export interface InventarioRegistro {
@@ -69,6 +69,7 @@ export interface InventarioRegistro {
   especificacionesPersonalizadas?: Record<string, string>;
   /** Reservado para integraciones futuras (pedidos / préstamos). */
   pedidoActivo?: string | null;
+  version?: number;
 }
 
 export type MovimientoModulo = 'Inventario' | 'Configuración';
@@ -108,6 +109,11 @@ export interface DashboardResumen {
   }>;
   valorInventario: number;
   movimientosRecientes: MovimientoAuditoria[];
+  tendenciaMensual?: Array<{
+    month: string;
+    movements: number;
+    availabilityPct: number;
+  }>;
 }
 
 export type UsuarioRol = 'Administrador' | 'Operador' | 'Consulta';
@@ -127,4 +133,4 @@ export interface UsuarioAdministrador {
 }
 
 /** Filtros rápidos del inventario. */
-export type InventarioFiltro = 'all' | 'alquiler' | 'oficina' | 'taller';
+export type InventarioFiltro = 'all' | 'disponibles' | 'alquiler' | 'oficina' | 'taller' | 'mantenimiento';

@@ -28,7 +28,7 @@ from backend.app.schemas import (
     TokenResponse,
 )
 
-router = APIRouter(prefix="/auth", tags=["AutenticaciÃ³n"])
+router = APIRouter(prefix="/auth", tags=["Autenticación"])
 logger = logging.getLogger(__name__)
 
 
@@ -88,7 +88,7 @@ def enforce_login_rate_limit(account_key: str, ip_key: str | None) -> None:
         if not result.allowed:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Demasiados intentos fallidos. IntÃ©ntalo de nuevo mÃ¡s tarde.",
+                detail="Demasiados intentos fallidos. Inténtalo de nuevo más tarde.",
                 headers={"Retry-After": str(result.retry_after)},
             )
 
@@ -98,21 +98,57 @@ def login(
     payload: LoginRequest,
     request: Request,
     response: Response,
-    db: Session = Depends(get_db),
 ) -> TokenResponse:
     username = payload.usuario.rsplit("/", 1)[-1].lower()
-    from backend.app.core.tenancy import tenant
-
-    account_key = tenant.get() + "/" + username
-    ip_key = login_client_ip(request)
-    enforce_login_rate_limit(account_key, ip_key)
-
-    user = db.scalar(
-        select(AdminUser).where(
-            func.lower(AdminUser.username) == username,
-        )
+    from backend.app.core.tenancy import (
+        acquire_tenant_engine_ref,
+        release_tenant_engine_ref,
+        tenant,
+        tenant_engine,
     )
-    if user is None:
+    from backend.app.platform import record_security_event
+
+    tenant_key = tenant.get()
+    account_key = tenant_key + "/" + username
+    ip_key = login_client_ip(request)
+    try:
+        enforce_login_rate_limit(account_key, ip_key)
+    except HTTPException:
+        record_security_event(
+            category="Acceso",
+            actor=username,
+            scope="Propietario SaaS" if tenant_key == "legacy" else "Portal Empresarial",
+            company_code="PLATAFORMA" if tenant_key == "legacy" else tenant_key,
+            target=account_key,
+            action="Intento bloqueado por exceso de fallos",
+            result="Bloqueado",
+        )
+        raise
+
+    eng = tenant_engine(tenant_key)
+    acquire_tenant_engine_ref(tenant_key)
+    try:
+        with Session(bind=eng, autoflush=False, expire_on_commit=False) as db:
+            user = db.scalar(
+                select(AdminUser).where(
+                    func.lower(AdminUser.username) == username,
+                )
+            )
+            user_snapshot = (
+                None
+                if user is None
+                else {
+                    "id": user.id,
+                    "username": user.username,
+                    "password_hash": user.password_hash,
+                    "is_active": bool(user.is_active),
+                    "is_super_admin": bool(user.is_super_admin),
+                }
+            )
+    finally:
+        release_tenant_engine_ref(tenant_key)
+
+    if user_snapshot is None:
         # Keep the work comparable to a real check so the response time does not
         # reveal whether the username exists.
         verify_dummy_password(payload.password)
@@ -123,35 +159,93 @@ def login(
             "Login rechazado: no existe una cuenta con usuario=%r",
             username,
         )
+        record_security_event(
+            category="Acceso",
+            actor=username,
+            scope="Propietario SaaS" if tenant_key == "legacy" else "Portal Empresarial",
+            company_code="PLATAFORMA" if tenant_key == "legacy" else tenant_key,
+            target=account_key,
+            action="Inicio de sesión rechazado (usuario no encontrado)",
+            result="Contraseña inválida",
+        )
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales invÃ¡lidas"
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas"
         )
 
+    # Verify password strictly outside any open DB transaction or checked-out connection.
     verified, updated_hash = verify_and_update_password(
-        payload.password, user.password_hash
+        payload.password, user_snapshot["password_hash"]
     )
     if not verified:
         account_login_limiter.record(account_key)
         if ip_key:
             ip_login_limiter.record(ip_key)
         logger.warning(
-            "Login rechazado: contraseÃ±a incorrecta para usuario=%r",
+            "Login rechazado: contraseña incorrecta para usuario=%r",
             username,
         )
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales invÃ¡lidas"
+        record_security_event(
+            category="Acceso",
+            actor=username,
+            scope="Propietario SaaS"
+            if tenant_key == "legacy" and user_snapshot["is_super_admin"]
+            else "Portal Empresarial",
+            company_code="PLATAFORMA" if tenant_key == "legacy" else tenant_key,
+            target=account_key,
+            action="Inicio de sesión rechazado (contraseña incorrecta)",
+            result="Contraseña inválida",
         )
-    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas"
+        )
+    if not user_snapshot["is_active"]:
+        record_security_event(
+            category="Acceso",
+            actor=username,
+            scope="Propietario SaaS"
+            if tenant_key == "legacy" and user_snapshot["is_super_admin"]
+            else "Portal Empresarial",
+            company_code="PLATAFORMA" if tenant_key == "legacy" else tenant_key,
+            target=account_key,
+            action="Acceso denegado (cuenta desactivada)",
+            result="Bloqueado",
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Esta cuenta estÃ¡ desactivada",
+            detail="Esta cuenta está desactivada",
         )
+
     account_login_limiter.reset(account_key)
-    if updated_hash is not None:
-        user.password_hash = updated_hash
-    user.last_login_at = utcnow()
-    db.commit()
-    tokens = token_response(user)
+    acquire_tenant_engine_ref(tenant_key)
+    try:
+        with Session(bind=eng, autoflush=False, expire_on_commit=False) as db:
+            db_user = db.get(AdminUser, user_snapshot["id"])
+            if db_user is None or not db_user.is_active:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas"
+                )
+            if updated_hash is not None:
+                db_user.password_hash = updated_hash
+            db_user.last_login_at = utcnow()
+            db.commit()
+            db.refresh(db_user)
+            tokens = token_response(db_user)
+            logged_username = db_user.username
+            logged_super = bool(db_user.is_super_admin)
+    finally:
+        release_tenant_engine_ref(tenant_key)
+
+    record_security_event(
+        category="Acceso",
+        actor=logged_username,
+        scope="Propietario SaaS"
+        if tenant_key == "legacy" and logged_super
+        else "Portal Empresarial",
+        company_code="PLATAFORMA" if tenant_key == "legacy" else tenant_key,
+        target=account_key,
+        action="Inicio de sesión exitoso",
+        result="Exitoso",
+    )
     set_auth_cookies(response, tokens)
     return tokens
 
@@ -168,7 +262,7 @@ def refresh(
     user = db.get(AdminUser, claims[0]) if claims else None
     if user is None or not user.is_active or claims[1] != user.token_version:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token invÃ¡lido"
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token de sesión inválido o vencido"
         )
     tokens = token_response(user)
     set_auth_cookies(response, tokens)
@@ -182,8 +276,10 @@ def logout(
     db: Session = Depends(get_db),
 ) -> None:
     """Cierra todas las sesiones de la cuenta invalidando los tokens ya emitidos."""
-    user.token_version += 1
-    db.commit()
+    managed = db.get(AdminUser, user.id)
+    if managed is not None:
+        managed.token_version += 1
+        db.commit()
     response.delete_cookie(
         "inventario_access", path="/", domain=get_settings().auth_cookie_domain
     )

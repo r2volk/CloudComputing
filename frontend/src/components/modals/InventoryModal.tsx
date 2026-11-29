@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { PackagePlus, Plus, Tags, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
+import { ADMIN_CONFIG } from '@/config/site';
+import { apiRequest } from '@/lib/api';
 import {
   CAMPOS_BASE_OPCIONALES,
   CAMPOS_BASE_OPCIONALES_KEYS,
@@ -19,14 +21,16 @@ import type {
 interface InventoryModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (registro: InventarioRegistro) => void;
+  onCreate: (registro: InventarioRegistro) => Promise<void> | void;
   editingRegistro?: InventarioRegistro | null;
-  onUpdate?: (registro: InventarioRegistro) => void;
+  onUpdate?: (registro: InventarioRegistro) => Promise<void> | void;
   categorias: InventarioCategoria[];
   onCreateCategory: (categoria: InventarioCategoria) => void;
   estados: string[];
   existingSkus: string[];
   existingQrs: string[];
+  ubicaciones?: string[];
+  dark?: boolean;
 }
 
 type CampoFormulario = Exclude<
@@ -214,6 +218,12 @@ function optimizarFoto(file: File): Promise<string> {
   });
 }
 
+function resolvePhotoPreviewUrl(foto: string): string {
+  if (!foto || /^(https?:|data:|blob:)/i.test(foto)) return foto;
+  const origin = ADMIN_CONFIG.apiUrl.replace(/\/api\/v1\/?$/, '');
+  return `${origin}${foto.startsWith('/') ? '' : '/'}${foto}`;
+}
+
 export function InventoryModal({
   isOpen,
   onClose,
@@ -225,7 +235,10 @@ export function InventoryModal({
   estados,
   existingSkus,
   existingQrs,
+  ubicaciones,
+  dark = false,
 }: InventoryModalProps) {
+  const defaultUbicacion = ubicaciones && ubicaciones.length > 0 ? ubicaciones[0] : INITIAL_VALUES.ubicacion;
   const [categoriaId, setCategoriaId] = useState<InventarioCategoriaId>('laptops');
   const [values, setValues] = useState<Record<string, string>>(INITIAL_VALUES);
   const [isAddingCategory, setIsAddingCategory] = useState(false);
@@ -239,6 +252,32 @@ export function InventoryModal({
     ...CAMPOS_BASE_OPCIONALES_KEYS,
   ]);
   const [productError, setProductError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const nextIdReqRef = useRef(0);
+  const pendingUploadedPhotosRef = useRef<Set<string>>(new Set());
+
+  const cleanupPendingPhotos = (keepUrl?: string) => {
+    const urls = Array.from(pendingUploadedPhotosRef.current);
+    pendingUploadedPhotosRef.current.clear();
+    for (const url of urls) {
+      if (keepUrl && url === keepUrl) continue;
+      void apiRequest(`/inventario/fotos?url=${encodeURIComponent(url)}`, {
+        method: 'DELETE',
+      }).catch(() => undefined);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      cleanupPendingPhotos();
+    };
+  }, []);
+
+  const handleModalClose = () => {
+    if (submitting) return;
+    cleanupPendingPhotos();
+    onClose();
+  };
   const categoria = categorias.find((item) => item.id === categoriaId) ?? categorias[0];
   const specificFields = SPECIFIC_FIELDS[categoriaId as InventarioCategoriaBaseId] ?? [];
   const customFields = categoria.camposPersonalizados ?? [];
@@ -254,9 +293,26 @@ export function InventoryModal({
   );
   const fields = [...baseFields, ...specificFields, ...purchaseFields];
 
+  const loadServerIdentifiers = (targetCategory: InventarioCategoria) => {
+    const reqId = ++nextIdReqRef.current;
+    void apiRequest<{ sku: string; qr: string }>(
+      `/inventario/siguiente-identificador?categoria_id=${encodeURIComponent(targetCategory.id)}`,
+    )
+      .then((nextIds) => {
+        if (nextIdReqRef.current !== reqId) return;
+        setValues((current) => ({ ...current, sku: nextIds.sku, qr: nextIds.qr }));
+      })
+      .catch(() => {
+        /* El servidor igualmente asigna SKU y QR de forma autoritativa al guardar. */
+      });
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     setProductError('');
+    setCategoryError('');
+    setIsAddingCategory(false);
+    setSubmitting(false);
 
     if (!editingRegistro) {
       const initialCategory =
@@ -264,8 +320,10 @@ export function InventoryModal({
       setCategoriaId(initialCategory.id);
       setValues({
         ...INITIAL_VALUES,
+        ubicacion: defaultUbicacion,
         ...generarIdentificadores(initialCategory, existingSkus),
       });
+      loadServerIdentifiers(initialCategory);
       return;
     }
 
@@ -294,8 +352,12 @@ export function InventoryModal({
     setCategoriaId(nextCategory);
     setValues({
       ...INITIAL_VALUES,
+      ubicacion: defaultUbicacion,
       ...generarIdentificadores(selected, existingSkus),
     });
+    if (!editingRegistro) {
+      loadServerIdentifiers(selected);
+    }
   };
 
   const toggleNewCategoryBaseField = (key: CampoBaseOpcional) => {
@@ -373,16 +435,19 @@ export function InventoryModal({
     setIsAddingCategory(false);
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting) return;
 
-    if (existingSkus.some((sku) => sku.toLowerCase() === values.sku.trim().toLowerCase())) {
-      setProductError('El SKU ingresado ya pertenece a otro producto.');
-      return;
-    }
-    if (existingQrs.some((qr) => qr.toLowerCase() === values.qr.trim().toLowerCase())) {
-      setProductError('El código QR ingresado ya pertenece a otro producto.');
-      return;
+    if (editingRegistro) {
+      if (existingSkus.some((sku) => sku.toLowerCase() === values.sku.trim().toLowerCase())) {
+        setProductError('El SKU ingresado ya pertenece a otro producto.');
+        return;
+      }
+      if (existingQrs.some((qr) => qr.toLowerCase() === values.qr.trim().toLowerCase())) {
+        setProductError('El código QR ingresado ya pertenece a otro producto.');
+        return;
+      }
     }
 
     const textValue = (key: string) => (values[key] ?? '').trim();
@@ -403,6 +468,7 @@ export function InventoryModal({
       ubicacion: (values.ubicacion || 'Almacén 1') as InventarioRegistro['ubicacion'],
       estado: values.estado ?? estados[0] ?? '',
       observaciones: textValue('observaciones'),
+      ...(editingRegistro ? { version: editingRegistro.version ?? 1 } : {}),
     };
 
     for (const field of specificFields) {
@@ -416,19 +482,49 @@ export function InventoryModal({
       );
     }
 
-    if (editingRegistro && onUpdate) {
-      onUpdate(registro);
-    } else {
-      onCreate(registro);
-    }
-    setValues(INITIAL_VALUES);
+    setSubmitting(true);
     setProductError('');
+    try {
+      let resolvedPhoto = registro.foto;
+      if (resolvedPhoto.startsWith('data:')) {
+        const blob = await (await fetch(resolvedPhoto)).blob();
+        const form = new FormData();
+        const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : 'webp';
+        form.append(
+          'file',
+          new File([blob], `${registro.sku || 'producto'}.${ext}`, { type: blob.type || 'image/webp' }),
+        );
+        const uploaded = await apiRequest<{ url: string }>('/inventario/fotos', {
+          method: 'POST',
+          body: form,
+        });
+        resolvedPhoto = uploaded.url;
+        pendingUploadedPhotosRef.current.add(resolvedPhoto);
+        setValues((current) => ({ ...current, foto: resolvedPhoto }));
+      }
+      registro.foto = resolvedPhoto;
+
+      if (editingRegistro && onUpdate) {
+        await onUpdate(registro);
+      } else {
+        await onCreate(registro);
+      }
+      cleanupPendingPhotos(resolvedPhoto);
+      setValues(INITIAL_VALUES);
+      setProductError('');
+    } catch (error) {
+      setProductError(
+        error instanceof Error ? error.message : 'No se pudo guardar el producto.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleModalClose}
       labelledBy="inventory-modal-title"
       title={editingRegistro ? 'Editar producto del inventario' : 'Agregar producto al inventario'}
       subtitle={
@@ -439,6 +535,7 @@ export function InventoryModal({
       icon={<PackagePlus className="h-4 w-4" />}
       headerClass="bg-brand"
       panelClass="max-w-4xl"
+      dark={dark}
     >
       <form onSubmit={handleSubmit} className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
         <div className="rounded-xl border border-highlight/35 bg-brand-soft/60 p-4">
@@ -646,7 +743,7 @@ export function InventoryModal({
                 <div className="flex flex-col gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 sm:flex-row sm:items-center">
                   {values.foto ? (
                     <img
-                      src={values.foto}
+                      src={resolvePhotoPreviewUrl(values.foto)}
                       alt="Vista previa del producto"
                       className="h-24 w-32 rounded-lg border border-slate-200 bg-white object-cover"
                     />
@@ -669,6 +766,7 @@ export function InventoryModal({
                         }
                         try {
                           const foto = await optimizarFoto(file);
+                          cleanupPendingPhotos();
                           setValues((current) => ({ ...current, foto }));
                           setProductError('');
                         } catch (error) {
@@ -681,7 +779,10 @@ export function InventoryModal({
                     {values.foto && (
                       <button
                         type="button"
-                        onClick={() => setValues((current) => ({ ...current, foto: '' }))}
+                        onClick={() => {
+                          cleanupPendingPhotos();
+                          setValues((current) => ({ ...current, foto: '' }));
+                        }}
                         className="mt-2 cursor-pointer text-[11px] font-bold text-danger hover:underline"
                       >
                         Quitar foto
@@ -689,20 +790,33 @@ export function InventoryModal({
                     )}
                   </div>
                 </div>
-              ) : field.type === 'select' ? (
-                <select
-                  required={field.required}
-                  value={values[field.key] ?? (field.key === 'estado' ? estados[0] : field.options?.[0]) ?? ''}
-                  onChange={(event) => updateValue(field.key, event.target.value)}
-                  className={FIELD_CLASS}
-                >
-                  {(field.key === 'estado' ? estados : field.options)?.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              ) : field.type === 'textarea' ? (
+              ) : field.type === 'select' ? (() => {
+                const rawOptions =
+                  field.key === 'estado'
+                    ? estados
+                    : field.key === 'ubicacion' && ubicaciones && ubicaciones.length > 0
+                      ? ubicaciones
+                      : field.options ?? [];
+                const currentVal = values[field.key];
+                const options =
+                  currentVal && !rawOptions.includes(currentVal)
+                    ? [currentVal, ...rawOptions]
+                    : rawOptions;
+                return (
+                  <select
+                    required={field.required}
+                    value={currentVal ?? options[0] ?? ''}
+                    onChange={(event) => updateValue(field.key, event.target.value)}
+                    className={FIELD_CLASS}
+                  >
+                    {options.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                );
+              })() : field.type === 'textarea' ? (
                 <textarea
                   rows={3}
                   required={field.required}
@@ -764,17 +878,23 @@ export function InventoryModal({
         <div className="sticky bottom-0 flex items-center justify-end gap-2.5 border-t border-slate-200 bg-white/95 pt-4 backdrop-blur-sm">
           <button
             type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
+            disabled={submitting}
+            onClick={handleModalClose}
+            className="cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-50"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand px-5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-deep"
+            disabled={submitting}
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand px-5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-brand-deep disabled:opacity-50"
           >
             <PackagePlus className="h-3.5 w-3.5" />
-            {editingRegistro ? 'Guardar cambios' : 'Guardar producto'}
+            {submitting
+              ? 'Guardando...'
+              : editingRegistro
+                ? 'Guardar cambios'
+                : 'Guardar producto'}
           </button>
         </div>
       </form>

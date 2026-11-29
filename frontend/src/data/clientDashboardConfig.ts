@@ -1,0 +1,112 @@
+import type {
+  ClientNavItem,
+  ClientPlanSpec,
+  ClientPlanTier,
+} from '@/types/clientDashboard';
+
+export const CLIENT_NAV_ITEMS: ClientNavItem[] = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    shortLabel: 'Dashboard',
+    route: '/app',
+    subtitle: 'Indicadores reales de inventario, categorías, consumo de plan y actividad reciente.',
+  },
+  {
+    id: 'inventario',
+    label: 'Inventario',
+    shortLabel: 'Inventario',
+    route: '/app/inventario',
+    subtitle: 'Catálogo de productos, fotografías, SKU, códigos QR, categorías y estados.',
+  },
+  {
+    id: 'almacenes',
+    label: 'Almacenes',
+    shortLabel: 'Almacenes',
+    route: '/app/almacenes',
+    subtitle: 'Gestión persistente de almacenes, capacidad operativa e indicadores reales de ocupación.',
+  },
+  {
+    id: 'movimientos',
+    label: 'Movimientos',
+    shortLabel: 'Movimientos',
+    route: '/app/movimientos',
+    subtitle: 'Auditoría de operaciones, trabajador responsable, fecha, acción y trazabilidad.',
+  },
+  {
+    id: 'reportes',
+    label: 'Reportes',
+    shortLabel: 'Reportes',
+    route: '/app/reportes',
+    subtitle: 'Exportación PDF y CSV con filtros reales y vista previa estadística.',
+  },
+  {
+    id: 'trabajadores',
+    label: 'Trabajadores',
+    shortLabel: 'Equipo',
+    route: '/app/trabajadores',
+    subtitle: 'Usuarios de la empresa, roles, permisos y cupos disponibles según el plan.',
+    adminOnly: true,
+  },
+  {
+    id: 'suscripcion',
+    label: 'Mi suscripción',
+    shortLabel: 'Suscripción',
+    route: '/app/suscripcion',
+    subtitle: 'Plan contratado, vigencia, consumo real y opciones de renovación o cambio de plan.',
+    adminOnly: true,
+  },
+];
+
+export const CLIENT_PLANS: Record<ClientPlanTier, ClientPlanSpec> = {
+  basic: {
+    id: 'basic',
+    name: 'Básico',
+    priceMonthlyUsd: 29,
+    compareAtUsd: 39,
+    maxUsers: 3,
+    maxProducts: 500,
+    maxWarehouses: 1,
+    tagline: 'Operación centralizada en la nube para un almacén y equipo esencial.',
+    features: [
+      'Hasta 3 usuarios activos en la empresa',
+      'Hasta 500 productos con SKU, QR y fotos',
+      '1 almacén operativo configurado',
+      'Dashboard y estadísticas básicas de stock',
+      'Reportes básicos con exportación CSV',
+    ],
+    capabilities: {
+      advancedStats: false,
+      advancedReports: false,
+      advancedWorkers: false,
+      maxWarehouses: 1,
+      pdfReports: false,
+      csvExport: true,
+    },
+  },
+  professional: {
+    id: 'professional',
+    name: 'Profesional',
+    priceMonthlyUsd: 59,
+    compareAtUsd: 79,
+    maxUsers: 10,
+    maxProducts: 2000,
+    maxWarehouses: 3,
+    tagline: 'Control multi-almacén, estadísticas avanzadas, reportes PDF y permisos granulares.',
+    features: [
+      'Hasta 10 usuarios con control granular por módulo',
+      'Hasta 2,000 productos registrados en catálogo',
+      'Hasta 3 almacenes con comparativa de ocupación',
+      'Estadísticas avanzadas, tendencias y rotación',
+      'Reportes avanzados descargables en PDF y CSV',
+    ],
+    capabilities: {
+      advancedStats: true,
+      advancedReports: true,
+      advancedWorkers: true,
+      maxWarehouses: 3,
+      pdfReports: true,
+      csvExport: true,
+    },
+  },
+};

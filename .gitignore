@@ -57,6 +57,7 @@ Thumbs.db
 
 # Respaldos, archivos privados y temporales
 backups/
+backend/backups/
 backup/
 private/
 *.bak
