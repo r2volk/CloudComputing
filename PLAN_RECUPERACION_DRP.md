@@ -69,4 +69,6 @@ El primer respaldo de la versión anterior en Azure recuperó tres bases y una f
 
 ### Recuperación desde Blob en Azure
 
+La Web App de producción es `stockvia`. Si el incidente requiere conmutar a la app anterior, aplicar el [procedimiento de reversión entre Web Apps](DEPLOY_AZURE.md#producción-en-stockviaazurewebsitesnet-y-reversión-entre-web-apps) para sincronizar fotografías y evitar dos programadores activos.
+
 Descargar el paquete con una identidad autorizada, verificar SHA-256, recuperar de Key Vault la versión de clave asociada y restaurar en esquemas y directorios nuevos. El simulacro recuperó 12 empresas y cuatro fotos. El primer `/health` respondió a los 28,486 s y la validación de autenticación, inventario, fotos y aislamiento concluyó a los 33,265 s. La antigüedad conservadora del punto recuperado fue de 3,753 s frente a la escritura sintética posterior. Se usó un destino lógico independiente en el mismo servidor B1ms. [Informe de Fase 7](Informe-Fase-7.md)

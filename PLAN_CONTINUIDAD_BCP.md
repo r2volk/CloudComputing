@@ -48,3 +48,4 @@ Asegurar la continuidad de operación y la integridad de los datos de inventario
    - App Service con fotografías en el volumen persistente privado `/home/inventario/uploads`.
    - Copias portables cifradas almacenadas **fuera del volumen de la aplicación** en **Azure Blob Storage privado cifrado** con retención protegida.
    - Ejecución cada 30 minutos en el mismo dominio de bloqueo que la API y monitoreo de fallos o copias atrasadas.
+   - Producción opera en `stockvia`. La Web App anterior se conserva detenida. Si se necesita conmutar, seguir el [procedimiento de reversión](DEPLOY_AZURE.md#producción-en-stockviaazurewebsitesnet-y-reversión-entre-web-apps).

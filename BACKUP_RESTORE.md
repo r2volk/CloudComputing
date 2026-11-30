@@ -56,7 +56,7 @@ Antes de podar, el motor verifica en disco (`verify_backup`) cada paquete:
 
 ### Entorno local y despliegue en Azure
 
-En Azure, `/home/inventario/uploads` conserva las fotografías tras reinicios. La API y el programador coordinan sus bloqueos en el mismo contenedor. Key Vault protege las claves y Blob recibe los respaldos mediante identidad administrada. [Despliegue en Azure](DEPLOY_AZURE.md)
+En Azure, la Web App `stockvia` es la única aplicación de producción y ejecuta el programador. `/home/inventario/uploads` conserva las fotografías tras reinicios. La API y el programador coordinan sus bloqueos en el mismo contenedor. Key Vault protege las claves y Blob recibe los respaldos mediante identidad administrada. [Despliegue en Azure](DEPLOY_AZURE.md)
 | Componente | Entorno Local (Verificado en Fase 6.1) | Configuración en Azure |
 | :--- | :--- | :--- |
 | **Aplicación web** | Uvicorn local + Vite | **Azure App Service** con Key Vault para secretos, URLs y clave de cifrado |

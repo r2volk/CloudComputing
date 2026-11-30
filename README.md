@@ -78,4 +78,6 @@ Consulta [SAAS.md](SAAS.md) y [MYSQL.md](MYSQL.md) para los detalles de multiemp
 
 ## Despliegue y continuidad
 
+[Stockvia en producción](https://stockvia.azurewebsites.net/) se sirve desde Azure App Service.
+
 La configuración observada del App Service, el paquete y el procedimiento de publicación y reversión están en [DEPLOY_AZURE.md](DEPLOY_AZURE.md). El estado de la actualización se registra en [Informe-Fase-7.md](Informe-Fase-7.md).
